@@ -34,6 +34,7 @@ function createResult(engine, options = {}) {
     ? options.endReason
     : inferEndReason(engine);
   const assisted = engine.assisted === true;
+  const practice = engine.practice === true;
   const engineRankable = typeof engine.rankable === 'function' ? engine.rankable() : !engine.running;
   const date = engine.mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(engine.date || '')
     ? engine.date
@@ -60,7 +61,8 @@ function createResult(engine, options = {}) {
       completed: endReason === END_REASONS.TIMEOUT || endReason === END_REASONS.COMPLETED,
       failed: endReason === END_REASONS.FAILED,
       assisted,
-      rankable: engineRankable && endReason !== END_REASONS.QUIT && !assisted
+      practice,
+      rankable: engineRankable && endReason !== END_REASONS.QUIT && !assisted && !practice
     },
     extra: {
       continueCount: finiteNonNegative(options.continueCount ?? engine.continueCount ?? (engine.continued ? 1 : 0))

@@ -206,7 +206,7 @@ class Renderer {
     const modes = [
       { title: '经典挑战', desc: '30 秒限时 · 连击加分', tag: 'QUICK', color: '#E7E2FF', accent: '#725CEB', mode: 'classic' },
       { title: '闯关挑战', desc: '45 个关卡 · 三章成长挑战', tag: 'LEVELS', color: '#FFE8D9', accent: '#F08A55', mode: 'levels' },
-      { title: '每日挑战', desc: '每日同题 · 45 秒挑战', tag: 'DAILY', color: '#DDF5FA', accent: '#26AFC8', mode: 'daily' }
+      { title: '每日挑战', desc: '每日同题 · 首局正式成绩', tag: 'DAILY', color: '#DDF5FA', accent: '#26AFC8', mode: 'daily' }
     ];
     modes.forEach((m, i) => {
       const y = 352 + i * 57;
@@ -226,7 +226,7 @@ class Renderer {
     this.text('好友挑战', 80, 546, 14, '#292653', 170, 700);
     this.text('发起挑战，和好友比谁找得更多', 80, 564, 10, '#777B9D', 220);
     this.pill('发起', 293, 537, 48, '#C14E91', '#FFFFFF');
-    this.buttons.push({ x: 20, y: 524, w: 335, h: 52, action: () => a.share && a.share() });
+    this.buttons.push({ x: 20, y: 524, w: 335, h: 52, action: () => (a.shareFriendChallenge || a.share) && (a.shareFriendChallenge || a.share)() });
     this.button('排行榜', 20, 588, 162, 46, () => a.openBoard(), !a.busy, true);
     this.button('成长中心', 193, 588, 162, 46, () => a.openProgression('menu'), !a.busy, true);
     this.text(a.board.enabled ? '云端排行榜已配置' : '离线模式 · 成绩仅保存在当前设备',
@@ -369,7 +369,7 @@ class Renderer {
 
   drawResult(a) {
     const e = a.engine;
-    this.pill(e.assisted ? 'PRACTICE ROUND' : 'ROUND COMPLETE', 20, 72, 132);
+    this.pill(e.practice || e.assisted ? 'PRACTICE ROUND' : 'ROUND COMPLETE', 20, 72, 132);
     this.text(e.mode === 'levels' && e.levelIndex >= 45 ? '全部 45 关完成！' : '挑战结束', 20, 137, 28, '#292653', 335, 700);
     this.card(20, 163, 335, 154);
     const grade = require('./share').eyeGrade(e.mode, e.found);
@@ -386,7 +386,7 @@ class Renderer {
     if(e.mode==='levels')this.text(`累计星星 ${e.totalStars} / 135`,210,273,11,'#E58B45',130,600);
     this.text(`最高连击 ${e.maxCombo}`, 210, 251, 12, '#8586A6', 130);
     this.rounded(38, 274, 299, 1, 1, '#E4E5F3');
-    this.text(e.mode==='levels'?`最近关卡 ${e.levelIndex?e.levelStars[e.levelIndex-1]:0} 星 · 累计 ${e.totalStars}/135 星`:e.itemAssisted?'道具辅助局 · 不计排行榜':e.assisted ? '辅助练习不计入排行榜' : (a.newRecord ? `新纪录！超过此前最佳 ${a.bestBefore} 分` : `本机最佳 ${a.best()} 分`), 38, 299, 11, a.newRecord ? '#6254D9' : '#77799D', 300, a.newRecord ? 700 : 400);
+    this.text(e.mode==='levels'?`最近关卡 ${e.levelIndex?e.levelStars[e.levelIndex-1]:0} 星 · 累计 ${e.totalStars}/135 星`:e.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':e.itemAssisted?'道具辅助局 · 不计排行榜':e.assisted ? '辅助练习不计入排行榜' : (a.newRecord ? `新纪录！超过此前最佳 ${a.bestBefore} 分` : `本机最佳 ${a.best()} 分`), 38, 299, 11, a.newRecord ? '#6254D9' : '#77799D', 300, a.newRecord ? 700 : 400);
     if (e.canContinue() && a.canReward()) {
       this.card(20, 331, 335, 82, '#F8F4EC');
       this.text('再给自己一次机会？', 36, 359, 14, '#75583A', 250, 700);
@@ -398,8 +398,9 @@ class Renderer {
     if(verdict)this.text(verdict,187.5,425,13,'#C14E91',335,700,'center');
     this.button('再挑战一次', 20, 435, 160, 48, () => a.start(e.mode), !a.busy);
     this.button('返回首页', 195, 435, 160, 48, () => a.home(), !a.busy, true);
-    this.button(e.itemAssisted?'道具辅助局 · 不参与共享榜单':a.board.enabled ? '确认昵称并提交个人最佳' : '本机记录 · 未开启云端榜单',
-      20, 500, 335, 47, () => a.submit(), !a.busy && !!a.token && e.rankable(), true);
+    const needPrivacy = a.board.enabled && !a.token && e.rankable() && a.privacyAgreed && !a.privacyAgreed();
+    this.button(e.practice?'每日练习局 · 不计排行榜':e.itemAssisted?'道具辅助局 · 不参与共享榜单':needPrivacy?'授权隐私后可提交排行榜':a.board.enabled ? '确认昵称并提交个人最佳' : '本机记录 · 未开启云端榜单',
+      20, 500, 335, 47, () => a.submit(), !a.busy && ((!!a.token && e.rankable()) || needPrivacy), true);
     this.button('排行榜', 20, 561, 100, 47,
       () => a.openBoard(e.mode), !a.busy, true);
     this.button(verdict?'回挑战好友':'分享挑战好友', 130, 561, 125, 47,

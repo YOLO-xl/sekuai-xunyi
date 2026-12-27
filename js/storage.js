@@ -7,6 +7,7 @@ const Progression = require('./progression');
 const HISTORY_KEY = 'xy-history-v1';
 const MIGRATION_KEY = 'xy-storage-v1:migrated';
 const QUEUE_KEY = 'xy-sync-queue-v1';
+const DAILY_OFFICIAL_KEY = 'xy-daily-official-v1';
 const LIMIT = 120;
 const MODES = ['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'shape'];
 
@@ -66,6 +67,17 @@ class Storage {
     const current = Number(this.read(this.bestKey(mode, date), 0)) || 0;
     const next = Math.max(current, Number(score) || 0);
     return this.write(this.bestKey(mode, date), next) ? next : false;
+  }
+
+  // Daily anti-farming: the first daily round started each day is the
+  // official one; later same-day rounds are practice and never rank.
+  claimDailyOfficial(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return true;
+    if (this.read(DAILY_OFFICIAL_KEY, '') === date) return false;
+    const played = this.history().some(row => row.mode === 'daily' && row.date === date
+      && !(row.status && row.status.practice === true));
+    this.write(DAILY_OFFICIAL_KEY, date);
+    return !played;
   }
 
   normalize(row) {
@@ -231,10 +243,10 @@ class Storage {
     try {
       const info = this.wx.getStorageInfoSync();
       const keys = Array.isArray(info && info.keys) ? info.keys : [];
-      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
       for (const key of targets) this.wx.removeStorageSync(key);
       const remaining = this.wx.getStorageInfoSync().keys || [];
-      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
     } catch (_) { return false; }
   }
 }

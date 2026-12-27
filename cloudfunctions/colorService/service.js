@@ -23,14 +23,25 @@ function createService(db,options={}){
  if(!event||typeof event!=='object'||Array.isArray(event)||Buffer.byteLength(JSON.stringify(event))>2048)fail('请求格式无效或过大');
  const action=event.action;if(!['session','continue','submit','leaderboard','deleteMine','event'].includes(action))fail('操作无效');
  const now=clock();
- if(action==='event'){
-  // Aggregate funnel counter: date + event name only. Caller identity is
-  // neither stored nor hashed into this collection.
-  if(!/^(app_open|game_start|game_complete|game_fail|share_click|share_open)$/.test(String(event.name||'')))fail('事件无效');
-  const date=dateAt(now),id=`${date}:${event.name}`;
-  return db.runTransaction(async tx=>{const old=await get(tx,C.events,id);await set(tx,C.events,id,{date,name:event.name,count:((old&&old.count)||0)+1,updated:now});return{counted:true}});
- }
  const owner=hash(context.APPID+':'+context.OPENID);
+ if(action==='event'){
+  // Aggregate funnel counter: date + event name + shard only; no identity
+  // is stored in xy_events. Abuse control reuses the per-player rate record
+  // (owner hash in xy_users, same as every other action): events get their
+  // own stricter 30/min window. share_click stays accepted for old clients;
+  // current clients report share_attempt (tap != completed share).
+  if(!/^(app_open|game_start|game_complete|game_fail|share_click|share_attempt|share_open)$/.test(String(event.name||'')))fail('事件无效');
+  const date=dateAt(now),shard=parseInt(owner.slice(0,2),16)%10,id=`${date}:${event.name}:${shard}`;
+  return db.runTransaction(async tx=>{
+   let u=await get(tx,C.users,owner)||{epoch:0,window:now,hits:0,deleting:false};
+   if(now-(u.eventWindow||0)>=60000){u.eventWindow=now;u.eventHits=0}
+   if(u.eventHits>=30)fail('操作频繁，请一分钟后再试');
+   if(u.deleting)fail('正在删除数据，请稍后重试');
+   u.eventHits=(u.eventHits||0)+1;await set(tx,C.users,owner,u);
+   const old=await get(tx,C.events,id);
+   await set(tx,C.events,id,{date,name:event.name,shard,count:((old&&old.count)||0)+1,updated:now});
+   return{counted:true}});
+ }
  // Rate counter and deletion epoch serialize per authenticated player.
  const user=await db.runTransaction(async tx=>{let u=await get(tx,C.users,owner)||{epoch:0,window:now,hits:0,deleting:false};if(now-u.window>=60000){u.window=now;u.hits=0}if(u.hits>=60)fail('操作频繁，请一分钟后再试');if(u.deleting&&action!=='deleteMine')fail('正在删除数据，请稍后重试');u.hits++;await set(tx,C.users,owner,u);return u});
  if(action==='deleteMine'){

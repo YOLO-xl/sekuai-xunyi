@@ -55,10 +55,10 @@ assert.equal(name('眼力王'), '眼力王');
   await assert.rejects(() => run({ action: 'event', name: 'evil' }, A));
   const dump = db.dump();
   const rows = Object.values(dump.xy_events || {});
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].count, 2);
+  assert.equal(rows.reduce((n, r) => n + r.count, 0), 2, 'sharded counters sum to total');
+  assert(rows.every(r => Number.isInteger(r.shard) && r.shard >= 0 && r.shard <= 9));
   assert(!JSON.stringify(dump.xy_events).includes('secret'), 'no identity in aggregate events');
-  assert(!dump.xy_users, 'event path stores no per-user state');
+  assert(!JSON.stringify(dump.xy_users).includes('secret'), 'rate record keyed by hash only');
 
   // Menu structure: start first, friend challenge entry, two bottom entries.
   const texts = []; const calls = [];
