@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('assert');
-const {Engine}=require('../js/engine');
+const {Engine,sizeScale}=require('../js/engine');
 const {createResult}=require('../js/result');
 const Storage=require('../js/storage');
 const Renderer=require('../js/renderer');
@@ -33,8 +33,8 @@ for(let r=0;r<30;r++){
   assert(['color','shape','size'].includes(chaos.ruleType));
   seenRules.add(chaos.ruleType);
   if(chaos.ruleType!=='color')assert(chaos.colors.every(color=>color===chaos.colors[0]));
-  if(chaos.ruleType==='size')assert.equal(chaos.tileVariants[chaos.targets[0]].scale,.62);
-  if(chaos.ruleType==='shape')assert.equal(chaos.tileVariants[chaos.targets[0]].shape,'diamond');
+  if(chaos.ruleType==='size')assert.equal(chaos.tileVariants[chaos.targets[0]].scale,sizeScale(chaos.found));
+  if(chaos.ruleType==='shape')assert.notEqual(chaos.tileVariants[chaos.targets[0]].shape,chaos.tileVariants.find((_,i)=>!chaos.targets.includes(i)).shape);
   [...chaos.targets].forEach(t=>chaos.choose(t,r*10+1));
 }
 assert.equal(seenRules.size,3);
@@ -79,7 +79,7 @@ const createApp=require('../js/app');
  app.choose(app.engine.targets[0]);
  app.engine.finish('timeout',Date.now());app.end();assert(app.reveal,'timeout reveals answer');app.end();
  assert.equal(app.screen,'result');assert.equal(app.board.storage.history()[0].mode,'speed');assert.equal(app.board.storage.best('speed'),2,'first speed hit on 3x3 scores base 2');
- app.home();app.openModes();assert.equal(app.screen,'modes');await app.start('shape');assert.equal(app.screen,'game');assert.equal(app.engine.mode,'shape');assert(!cloudActions.includes('session'),'shape mode must remain local');
+ app.home();app.openModes();assert.equal(app.screen,'modes');await app.start('endless');assert.equal(app.screen,'game');assert.equal(app.engine.mode,'endless');assert(!cloudActions.includes('session'),'endless mode must remain local');await app.start('shape');assert.equal(app.engine.mode,'endless','shape mode is retired, start rejected');
  console.log('New mode app integration PASS: cloud configured but special mode remains local; result persisted; special-mode page reachable.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
@@ -105,14 +105,11 @@ for(const shape of Shapes.SHAPES){
 const drawCalls=[];const shapeContext={save(){},restore(){},translate(){},rotate(){},beginPath(){},arc(){},moveTo(){},lineTo(){},closePath(){},arcTo(){},rect(){},fill(){drawCalls.push('fill')},stroke(){drawCalls.push('stroke')}};
 for(const shape of Shapes.SHAPES)assert(Shapes.draw(shapeContext,shape,60,70,100,'#55CCAA','#FFFFFF'));
 assert.equal(drawCalls.filter(v=>v==='fill').length,Shapes.SHAPES.length,'each vector shape should render a fill');
-const shapeGame=new Engine();shapeGame.start('shape',5000,456,'',5000);
-assert.equal(shapeGame.mode,'shape');assert.equal(shapeGame.ruleType,'shape');
-assert(shapeGame.colors.every(color=>color===shapeGame.colors[0]),'shape mode should keep all colors identical');
-const targetShape=shapeGame.tileVariants[shapeGame.targets[0]].shape;
-assert(Shapes.SHAPES.includes(targetShape));
-assert(shapeGame.tileVariants.every((v,i)=>shapeGame.targets.includes(i)?v.shape!==shapeGame.tileVariants.find((_,j)=>!shapeGame.targets.includes(j)).shape:v.shape===shapeGame.tileVariants.find((_,j)=>!shapeGame.targets.includes(j)).shape));
-assert(shapeGame.choose(shapeGame.targets[0],5100));
-const shapeRecord=createResult(shapeGame,{startedAt:5000,endedAt:5100});
+// Legacy shape-mode records stay readable; plays fold into chaos.
+const shapeRecord={id:'legacy-shape-1',schemaVersion:2,mode:'shape',date:'2026-11-10',startedAt:5000,endedAt:5100,duration:100,
+ result:{score:8,found:5,maxCombo:3,mistakes:0,levelStars:[],levelReached:0,levelsCleared:0},
+ status:{endReason:'timeout',completed:true,failed:false,assisted:false,continued:false,revived:false,itemAssisted:false,practice:false,rankable:true},
+ extra:{continueCount:0,scoreVersion:2}};
 assert.equal(shapeRecord.mode,'shape');
 const shapeStoreData={};
 const shapeWx={getStorageSync:k=>shapeStoreData[k],setStorageSync:(k,v)=>{shapeStoreData[k]=JSON.parse(JSON.stringify(v));},getStorageInfoSync:()=>({keys:Object.keys(shapeStoreData)}),removeStorageSync:k=>delete shapeStoreData[k]};
@@ -121,5 +118,6 @@ assert.equal(shapeStorage.records('shape',0,5).total,1);
 assert.equal(shapeStorage.records('special',0,5).total,1);
 const shapeProgress=new Progression(shapeWx,()=>Date.parse('2026-11-10T04:00:00Z'));
 for(let i=0;i<9;i++)shapeProgress.apply({id:'shape-'+i,mode:'shape',date:'2026-11-10',result:{found:5,maxCombo:3,score:8,mistakes:0},status:{assisted:false,endReason:'timeout',completed:true}});
-assert.equal(shapeProgress.snapshot().modePlays.shape,10);
-console.log('Multi-shape PASS: six shape definitions, geometric hit tests, monochrome shape challenge, local history and achievement progress.');
+assert.equal(shapeProgress.snapshot().modePlays.chaos,10,'legacy shape plays count as chaos');
+assert(shapeProgress.snapshot().achievements.find(item=>item.id==='shape10').unlocked);
+console.log('Multi-shape PASS: six shape definitions, geometric hit tests, legacy shape records fold into chaos.');

@@ -8,7 +8,7 @@ const PALETTES = [
   ['#FFB45E', '#F08A55'], ['#48C9A9', '#26AFC8']
 ];
 function keyOf(state) {
-  return `${(state && state.mode) || 'classic'}:${(state && state.score) || 0}:${(state && state.found) || 0}`;
+  return `${(state && state.mode) || 'classic'}:${(state && state.score) || 0}:${(state && state.found) || 0}:${(state && state.title) || ''}`;
 }
 function paint(ctx, state) {
   const W = 500, H = 400;
@@ -35,6 +35,8 @@ function paint(ctx, state) {
   ctx.fillStyle = '#292653'; ctx.textAlign = 'center';
   ctx.font = '700 34px sans-serif';
   ctx.fillText('色块寻异', W / 2, 58);
+  const titleName = state && typeof state.title === 'string' ? state.title.trim().slice(0, 12) : '';
+  if (titleName) { ctx.font = '600 20px sans-serif'; ctx.fillStyle = '#C14E91'; ctx.fillText(`称号 · ${titleName}`, W / 2, 88); }
   ctx.font = '500 19px sans-serif'; ctx.fillStyle = '#6254D9';
   const score = (state && state.score) || 0;
   ctx.fillText(score > 0 ? `我得了 ${score} 分，你能超过我吗？` : '找出不一样的那一块', W / 2, H - 26);

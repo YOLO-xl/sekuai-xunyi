@@ -1,7 +1,7 @@
 'use strict';
 // Share payloads carry only mode + score (+ daily date), never identity or storage data.
 // Challenge scores are entertainment-grade: they travel in the query and are not server-verified.
-const MODE_LABELS = { classic: '经典挑战', levels: '闯关挑战', daily: '每日挑战', speed: '极速挑战', memory: '记忆挑战', chaos: '规则突变', shape: '形状寻异' };
+const MODE_LABELS = { classic: '经典挑战', levels: '闯关挑战', daily: '每日挑战', speed: '极速挑战', memory: '记忆挑战', chaos: '规则突变', endless: '无尽挑战', shape: '形状寻异' };
 function buildSharePayload(state) {
   const mode = MODE_LABELS[state && state.mode] ? state.mode : 'classic';
   const score = Math.max(0, Math.floor(Number(state && state.score) || 0));
@@ -10,13 +10,17 @@ function buildSharePayload(state) {
   // Levels scores are not comparable across progress points, so levels
   // challenges travel and are judged on total stars instead.
   const stars = mode === 'levels' ? Math.min(135, Math.max(0, Math.floor(Number(state && state.stars) || 0))) : 0;
-  const title = state && state.invite
+  // Equipped title rides in the share copy (display name only, no identity).
+  const titleName = state && typeof state.title === 'string'
+    ? state.title.replace(/[\[\]【】]/g, '').trim().slice(0, 12) : '';
+  const prefix = titleName ? `【${titleName}】` : '';
+  const title = prefix + (state && state.invite
     ? `我发起《色块寻异》${MODE_LABELS[mode]}，来和我比谁找得更多`
     : mode === 'levels' && stars > 0
       ? `我在《色块寻异》闯关累计 ${stars} 星，你能超过我吗？`
       : score > 0
         ? `我在《色块寻异》${MODE_LABELS[mode]}找到 ${found} 块、得了 ${score} 分，你能超过我吗？`
-        : '《色块寻异》：在一堆色块里，找出不一样的那一块';
+        : '《色块寻异》：在一堆色块里，找出不一样的那一块');
   const payload = { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${stars ? `&stars=${stars}` : ''}${date ? `&date=${date}` : ''}` };
   if (state && typeof state.imageUrl === 'string' && state.imageUrl) payload.imageUrl = state.imageUrl;
   return payload;
@@ -26,7 +30,7 @@ function buildSharePayload(state) {
 // daily ~1529 at found 60, speed ~400 at found 25, memory ~137 at found 20,
 // levels max out at 4417 for a flawless 189-found clear. Caps sit above
 // those strong-play totals as an anti-forgery clamp, not a target.
-const SCORE_CAPS = { classic: 1200, daily: 1800, speed: 700, memory: 400, chaos: 1200, shape: 1200, levels: 5000 };
+const SCORE_CAPS = { classic: 1200, daily: 1800, speed: 700, memory: 400, chaos: 1200, endless: 8000, shape: 1200, levels: 5000 };
 function validDate(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   const t = Date.parse(d + 'T00:00:00Z');
@@ -34,7 +38,8 @@ function validDate(d) {
 }
 function parseChallenge(query, today) {
   if (!query || query.from !== 'share') return null;
-  const mode = MODE_LABELS[query.mode] ? query.mode : 'classic';
+  // Legacy shape-mode links land on chaos, where shape rounds now live.
+  const mode = query.mode === 'shape' ? 'chaos' : MODE_LABELS[query.mode] ? query.mode : 'classic';
   const score = Math.min(SCORE_CAPS[mode], Math.max(0, Math.floor(Number(query.score) || 0)));
   const found = Math.min(200, Math.max(0, Math.floor(Number(query.found) || 0)));
   const date = validDate(String(query.date || '')) ? query.date : '';
@@ -62,7 +67,7 @@ function challengeVerdict(challenge, mode, score, stars) {
 // 16->11 (preview time eats ~half the clock) and speed S 14->10 (15s clock)
 // were near-unreachable. Re-calibrate against real distributions post-launch.
 const GRADE_BARS = { classic: [25, 18, 11], daily: [32, 24, 15], speed: [10, 7, 4],
-  memory: [11, 8, 5], chaos: [22, 15, 9], shape: [22, 15, 9], levels: [60, 36, 18] };
+  memory: [11, 8, 5], chaos: [22, 15, 9], endless: [40, 25, 12], shape: [22, 15, 9], levels: [60, 36, 18] };
 const GRADE_LABELS = { S: '火眼金睛', A: '眼力出众', B: '观察入微', C: '初露锋芒' };
 function eyeGrade(mode, found) {
   const bars = GRADE_BARS[mode] || GRADE_BARS.classic;

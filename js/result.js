@@ -21,7 +21,7 @@ function inferEndReason(engine) {
 }
 
 function createResult(engine, options = {}) {
-  if (!engine || !['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'shape'].includes(engine.mode)) {
+  if (!engine || !['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'endless', 'shape'].includes(engine.mode)) {
     throw new TypeError('无法生成成绩：游戏模式无效');
   }
 
@@ -87,7 +87,7 @@ function finiteNonNegative(value) {
 
 function validateResult(record) {
   if (!record || record.schemaVersion !== SCHEMA_VERSION) throw new TypeError('成绩版本无效');
-  if (!['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'shape'].includes(record.mode)) throw new TypeError('成绩模式无效');
+  if (!['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'endless', 'shape'].includes(record.mode)) throw new TypeError('成绩模式无效');
   if (!record.id || !/^\d{4}-\d{2}-\d{2}$/.test(record.date)) throw new TypeError('成绩标识或日期无效');
   if (!Number.isFinite(record.startedAt) || !Number.isFinite(record.endedAt) || record.endedAt < record.startedAt) {
     throw new TypeError('成绩时间无效');

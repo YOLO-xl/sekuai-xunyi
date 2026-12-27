@@ -10,7 +10,7 @@ const QUEUE_KEY = 'xy-sync-queue-v1';
 const DAILY_OFFICIAL_KEY = 'xy-daily-official-v1';
 const HISTORY_BACKUP_KEY = 'xy-history-backup-v1';
 const LIMIT = 120;
-const MODES = ['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'shape'];
+const MODES = ['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'endless', 'shape']; // shape: legacy records only
 
 class Storage {
   constructor(wx) {
@@ -218,7 +218,7 @@ class Storage {
   records(mode = '', page = 0, pageSize = 4) {
     const validMode = mode === '' || mode === 'special' || MODES.includes(mode);
     if (!validMode) return { rows: [], total: 0, page: 0, hasNext: false };
-    const specialModes = ['speed','memory','chaos','shape'];
+    const specialModes = ['speed','memory','chaos','endless','shape'];
     const rows = this.history().filter(row => !mode || (mode === 'special' ? specialModes.includes(row.mode) : row.mode === mode));
     const safePageSize = Math.max(1, Math.min(10, Number(pageSize) || 4));
     const total = rows.length;

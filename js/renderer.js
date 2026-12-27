@@ -242,22 +242,22 @@ class Renderer {
     this.buttons.push({ x: 20, y: 176, w: 335, h: 78, action: () => a.start('daily') });
     if (a.challenge) this.buttons.push({ x: 243, y: 49, w: 112, h: 40, action: () => a.startChallenge() });
     this.text('选择挑战模式', 20, 342, 15, '#302D5B', 200, 700);
-    this.pill('更多玩法', 278, 320, 77, '#E5E2FF', '#6254C8');
-    this.buttons.push({ x: 270, y: 312, w: 85, h: 40, action: () => a.openModes() });
+    // Classic lives only on the main CTA and daily only on its hero card;
+    // the card row carries the differentiated entries (batch 3).
     const modes = [
-      { title: '经典挑战', desc: '30 秒限时 · 连击加分', tag: 'QUICK', color: '#E7E2FF', accent: '#725CEB', mode: 'classic' },
-      { title: '闯关挑战', desc: '45 个关卡 · 三章成长挑战', tag: 'LEVELS', color: '#FFE8D9', accent: '#F08A55', mode: 'levels' },
-      { title: '每日挑战', desc: '每日同题 · 首局正式成绩', tag: 'DAILY', color: '#DDF5FA', accent: '#26AFC8', mode: 'daily' }
+      { title: '闯关挑战', desc: '45 个关卡 · 三章成长挑战', tag: 'LEVELS', color: '#FFE8D9', accent: '#F08A55', mode: 'levels', icon: '45' },
+      { title: '无尽挑战', desc: '无时限 · 3 条命 · 难度持续爬升', tag: 'ENDLESS', color: '#E7E2FF', accent: '#725CEB', mode: 'endless', icon: '∞' },
+      { title: '特殊玩法', desc: '极速 · 记忆 · 规则突变', tag: 'SPECIAL', color: '#DDF5FA', accent: '#26AFC8', mode: 'special', icon: '变' }
     ];
     modes.forEach((m, i) => {
       const y = 352 + i * 57;
       this.card(20, y, 335, 50);
       this.rounded(32, y + 8, 34, 34, 11, m.color);
-      this.text(i === 0 ? '30' : i === 1 ? '45' : '日', 49, y + 31, 14, m.accent, 32, 700, 'center');
+      this.text(m.icon, 49, y + 31, 14, m.accent, 32, 700, 'center');
       this.text(m.title, 80, y + 22, 14, '#292653', 170, 700);
       this.text(m.desc, 80, y + 39, 11, '#777B9D', 210);
       this.pill(m.tag, 279, y + 12, 62, m.color, m.accent);
-      this.buttons.push({ x: 20, y, w: 335, h: 50, action: () => a.start(m.mode) });
+      this.buttons.push({ x: 20, y, w: 335, h: 50, action: () => m.mode === 'special' ? a.openModes() : a.start(m.mode) });
     });
     // Friend challenge first-level entry (official friend-interaction incentive).
     this.rounded(18, 522, 339, 56, 20, 'rgba(54,190,220,0.35)');
@@ -281,44 +281,44 @@ class Renderer {
   drawModes(a) {
     const p=this.snap(a);
     this.text('特殊玩法',20,103,25,'#292653',335,700);
-    this.text('四种规则，四种观察方式；成绩保存在本机。',20,127,11,'#6B6E8F',335);
+    this.text('三种规则，三种观察方式；成绩保存在本机。',20,127,11,'#6B6E8F',335);
     const modes=[
       {mode:'speed',title:'极速挑战',desc:'15 秒倒计时 · 连续刷新棋盘',color:'#FFE8D9',accent:'#E87945',tag:'15 SEC'},
       {mode:'memory',title:'记忆挑战',desc:'记住发光的位置，凭记忆点出',color:'#E5E2FF',accent:'#715CEB',tag:'MEMORY'},
-      {mode:'chaos',title:'规则突变',desc:'颜色、形状、大小规则轮换',color:'#DDF5FA',accent:'#269DB6',tag:'CHAOS'},
-      {mode:'shape',title:'形状寻异',desc:'圆形、三角、菱形等多形态识别',color:'#FCE4F2',accent:'#C14E91',tag:'SHAPES'}
+      {mode:'chaos',title:'规则突变',desc:'颜色、形状、大小轮换（形状寻异已并入）',color:'#DDF5FA',accent:'#269DB6',tag:'CHAOS'}
     ];
     modes.forEach((m,i)=>{
       const y=151+i*91;
       this.card(20,y,335,80);
       this.rounded(34,y+14,48,48,14,m.color);
-      if (m.mode === 'shape') {
-        ShapeRenderer.draw(this.ctx,'circle',47,y+38,17,m.accent);
-        ShapeRenderer.draw(this.ctx,'triangle',67,y+38,17,m.accent);
-      } else {
-        this.text(['闪','忆','变'][i],58,y+45,20,m.accent,40,700,'center');
-      }
+      this.text(['闪','忆','变'][i],58,y+45,20,m.accent,40,700,'center');
       this.text(m.title,96,y+27,15,'#292653',160,700);
       this.text(m.desc,96,y+46, 11,'#777B9D',220);
       const best=a.board.storage.best?a.board.storage.best(m.mode):0;
-      this.text(`最佳 ${best} 分 · ${(p.modePlays&&p.modePlays[m.mode])||0}/10 局`,96,y+65, 11,'#6B6E8F',220);
+      this.text(`最佳 ${best} 分 · ${(p.modePlays&&p.modePlays[m.mode])||0}/5 局`,96,y+65, 11,'#6B6E8F',220);
       this.pill(m.tag,275,y+12,65,m.color,m.accent);
       this.buttons.push({x:20,y,w:335,h:80,action:()=>a.start(m.mode)});
     });
     this.card(20,528,335,72,'#F0EEFF');
     this.text('挑战目标',36,551,13,'#39365F',120,700);
-    this.text('每种特殊玩法累计完成 10 局，可解锁专属成就与积分。',36,571, 11,'#777B9D',300);
+    this.text('每种特殊玩法累计完成 5 局，可解锁专属成就与积分。',36,571, 11,'#777B9D',300);
     this.text(`连续 ${(p.streak||p.dailyStreak)||0} 天 · 历史最佳 ${(p.bestStreak||p.bestDailyStreak)||0} 天`,36,588, 11,'#6254D9',300,600);
     this.button('返回首页',20,620,335,42,()=>a.backModes(),true,true);
   }
 
   drawGame(a) {
     const e = a.engine;
-    this.pill(e.mode === 'levels' ? `LEVEL CHALLENGE · CH ${Math.floor(e.levelIndex/15)+1}` : e.mode === 'daily' ? 'DAILY CHALLENGE' : e.mode === 'shape' ? 'SHAPE FINDER' : e.mode === 'speed' ? 'SPEED CHALLENGE' : e.mode === 'memory' ? 'MEMORY CHALLENGE' : e.mode === 'chaos' ? 'CHAOS CHALLENGE' : 'CLASSIC CHALLENGE',
+    this.pill(e.mode === 'levels' ? `LEVEL CHALLENGE · CH ${Math.floor(e.levelIndex/15)+1}` : e.mode === 'daily' ? 'DAILY CHALLENGE' : e.mode === 'endless' ? 'ENDLESS CHALLENGE' : e.mode === 'speed' ? 'SPEED CHALLENGE' : e.mode === 'memory' ? 'MEMORY CHALLENGE' : e.mode === 'chaos' ? 'CHAOS CHALLENGE' : 'CLASSIC CHALLENGE',
       20, 68, 142);
     this.card(20, 105, 335, 83);
     let left = null;
-    if (e.mode === 'levels') {
+    if (e.mode === 'endless') {
+      this.text('剩余生命', 38, 132, 11, '#6B6E8F', 100);
+      this.text(`${'♥'.repeat(Math.max(0, e.lives))}`, 38, 165, 25, '#E5484D', 130, 700);
+      this.text(`已找到 ${e.found} 块`, 38, 183, 11, '#6B6E8F', 150);
+      this.text('当前得分', 210, 132, 11, '#6B6E8F', 100);
+      this.text(`${e.score}`, 210, 165, 25, '#6254D9', 100, 700);
+    } else if (e.mode === 'levels') {
       this.text('当前关卡', 38, 132, 11, '#6B6E8F', 100);
       this.text(`${Math.min(45,e.levelIndex+1)} / 45`, 38, 165, 25, '#292653', 130, 700);
       this.text(`累计星星 ${e.totalStars} / 135`, 38, 183, 11, '#6B6E8F', 150);
@@ -338,10 +338,14 @@ class Renderer {
         urgent ? '#E5484D' : left <= 10 ? '#D58A72' : '#36BEDC');
     }
     const previewing=e.mode==='memory'&&e.phase==='preview';
-    const instruction=previewing?'记住发光的位置':e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
+    const instruction=previewing?'记住发光的位置':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
     this.text(instruction, 187.5, 222, 17, '#302D5B', 335, 700, 'center');
     const isNewPlayer = this.histLen(a) === 0;
-    this.text(previewing?'高亮消失后棋盘恢复均匀，凭记忆点出刚才的位置':isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='shape'?'颜色相同，注意观察每个图案的轮廓':e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块相近色干扰项，选差得最多的那块':'仔细观察，点击你认为不同的一格', 187.5, 245, 11, '#6B6E8F', 335, 400, 'center');
+    const levelHint=e.mode==='levels'
+      ? (e.chapterIntro&&e.levelRoundCount===0?`第 ${e.chapterIntro} 章开始 · 难度重新爬升，3 星需 0 失误且 ${Math.round((e.levelTimeLimitMs||0)/1000)} 秒内完成`
+        : `3 星：0 失误且 ${Math.round((e.levelTimeLimitMs||0)/1000)} 秒内完成本关（软计时，超时仍可过关）`)
+      : '';
+    this.text(levelHint||(previewing?'高亮消失后棋盘恢复均匀，凭记忆点出刚才的位置':isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块相近色干扰项，选差得最多的那块':'仔细观察，点击你认为不同的一格'), 187.5, 245, 11, '#6B6E8F', 335, 400, 'center');
 
     // The board is constrained to its own 278×278 viewport. Every grid size
     // (2×2 through 6×6) is fitted inside it, leaving a guaranteed gap above stats.
@@ -407,7 +411,7 @@ class Renderer {
       if (rect) {
         const age = a.now() - p.at;
         const alpha = Math.max(0, 1 - age / 600).toFixed(2);
-        this.text(p.amountMs === 500 ? '-0.5s' : '-1s', rect.x + rect.w / 2,
+        this.text(p.life ? '-1 命' : p.amountMs === 500 ? '-0.5s' : '-1s', rect.x + rect.w / 2,
           rect.y - 5 - age / 30, 15, `rgba(229,72,77,${alpha})`, 70, 700, 'center');
       }
     }
@@ -430,7 +434,7 @@ class Renderer {
     this.text(`${e.maxCombo}`, 230, 599, 17, '#302D5B', 80, 700);
     const inv=a.board&&a.board.storage&&a.board.storage.progression?this.snap(a).inventory:{hint:0,freeze:0,shield:0};
     this.button(`提示 ${inv.hint||0}`,20,620,101,29,()=>a.useItem('hint'),!a.busy,true);
-    this.button(`冻结 ${inv.freeze||0}`,137,620,101,29,()=>a.useItem('freeze'),!a.busy&&e.mode!=='levels',true);
+    this.button(`冻结 ${inv.freeze||0}`,137,620,101,29,()=>a.useItem('freeze'),!a.busy&&e.mode!=='levels'&&e.mode!=='endless',true);
     this.button(`保护 ${inv.shield||0}`,254,620,101,29,()=>a.useItem('shield'),!a.busy,true);
     const noItems = !(inv.hint || inv.freeze || inv.shield);
     const footerMsg = noItems && !(a.message || '').includes('签到')
@@ -461,6 +465,7 @@ class Renderer {
       this.text('★ 新纪录', 275.5, 135, 13, '#C17B25', 145, 700, 'center');
     }
     this.text('本轮得分', 38, 194, 11, '#6B6E8F', 120);
+    if (snapResult.currentTitle) this.text(`称号 · ${snapResult.currentTitle.name}`, 120, 194, 11, '#C14E91', 150, 700);
     this.text(`${e.score}`, 38, 253, 52, '#6254D9', 250, 700);
     this.text(`找到 ${e.found} 块`, 210, 225, 14, '#302D5B', 120, 600);
     if(e.mode==='levels')this.text(`累计星星 ${e.totalStars} / 135`,210,273,11,'#E58B45',130,600);
@@ -469,21 +474,24 @@ class Renderer {
     this.text(e.mode==='levels'?`最近关卡 ${e.levelIndex?e.levelStars[e.levelIndex-1]:0} 星 · 累计 ${e.totalStars}/135 星`:e.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':e.itemAssisted?'道具辅助局 · 不计排行榜':e.assisted ? '看广告续命/续关 · 计本机最佳，不进云榜' : (a.newRecord ? `新纪录！超过此前最佳 ${a.bestBefore} 分` : `本机最佳 ${a.best()} 分`), 38, 299, 11, a.newRecord ? '#6254D9' : '#77799D', 300, a.newRecord ? 700 : 400);
     const canContinueAd = e.canContinue() && a.canReward && a.canReward('continue');
     const canReviveAd = e.canRevive && e.canRevive() && a.canReward && a.canReward('revive');
-    const canDoubleAd = !canContinueAd && !canReviveAd && !a.doubled && a.roundPoints > 0
+    const canEndlessAd = e.canEndlessRevive && e.canEndlessRevive() && a.canReward && a.canReward('revive');
+    const canDoubleAd = !canContinueAd && !canReviveAd && !canEndlessAd && !a.doubled && a.roundPoints > 0
       && a.canReward && a.canReward('double');
-    if (canContinueAd || canReviveAd) {
+    if (canContinueAd || canReviveAd || canEndlessAd) {
       this.card(20, 331, 335, 82, '#F8F4EC');
-      this.text(canReviveAd ? '差一点！再给你 10 秒？' : '再给自己一次机会？', 36, 359, 14, '#75583A', 250, 700);
-      this.text(canReviveAd
+      this.text(canEndlessAd ? '无尽之旅还没结束？' : canReviveAd ? '差一点！再给你 10 秒？' : '再给自己一次机会？', 36, 359, 14, '#75583A', 250, 700);
+      this.text(canEndlessAd
+        ? '看完整激励视频 +1 命继续 · 计本机最佳与积分'
+        : canReviveAd
         ? '看完整激励视频 +10 秒 · 计本机最佳与积分，不进云榜'
         : '看完整激励视频恢复 1 次机会 · 积分星星照常计，不进云榜', 36, 382, 11, '#9B8060', 305);
-      this.button(canReviveAd ? '看广告 +10 秒' : '看广告续关', 205, 388, 134, 40,
-        () => (canReviveAd ? a.revive() : a.continue()), !a.busy);
+      this.button(canEndlessAd ? '看广告 +1 命' : canReviveAd ? '看广告 +10 秒' : '看广告续关', 205, 388, 134, 40,
+        () => (canEndlessAd ? a.endlessRevive() : canReviveAd ? a.revive() : a.continue()), !a.busy);
     } else {
       // No ad offer: fill the gap with a round summary instead of blank.
       this.card(20, 331, 335, 82, '#F5F2FF');
       this.text('本局小结', 36, 357, 13, '#39365F', 120, 700);
-      const modeLabel = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',shape:'形状寻异'})[e.mode] || '挑战';
+      const modeLabel = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',endless:'无尽挑战',shape:'形状寻异（旧）'})[e.mode] || '挑战';
       this.text(`${modeLabel} · 找到 ${e.found} 块 · 最高连击 ${e.maxCombo} · 眼力 ${grade.grade} 级`, 36, 380, 11, '#6B6E8F', 305);
       this.text(e.mode==='levels' ? `累计星星 ${e.totalStars} / 135` : `本模式最佳 ${a.best()} 分${a.newRecord ? '（本局刷新）' : ''}`, 36, 400, 11, '#6254D9', 190, 600);
       if (canDoubleAd) this.button(`看广告积分翻倍 +${a.roundPoints}`, 196, 374, 143, 40,
@@ -528,10 +536,10 @@ class Renderer {
       const x = 20 + i * 67;
       this.button(item.label, x, 146, 62, 36, () => a.changeRecordMode(item.key), true, mode !== item.key);
     });
-    const modes = mode === 'special' ? ['speed','memory','chaos','shape'] : mode ? [mode] : ['classic', 'levels', 'daily'];
+    const modes = mode === 'special' ? ['speed','memory','chaos','endless'] : mode ? [mode] : ['classic', 'levels', 'daily'];
     const bests = modes.map(key => ({
       key,
-      label: ({classic:'经典最佳',levels:'闯关最佳',daily:'每日最佳',speed:'极速最佳',memory:'记忆最佳',chaos:'突变最佳',shape:'形状最佳'})[key] || '最佳',
+      label: ({classic:'经典最佳',levels:'闯关最佳',daily:'每日最佳',speed:'极速最佳',memory:'记忆最佳',chaos:'突变最佳',endless:'无尽最佳'})[key] || '最佳',
       score: storage.best(key, key === 'daily' ? require('./engine').day() : ''),
       legacy: storage.legacyBest ? storage.legacyBest(key) : 0
     }));
@@ -559,7 +567,7 @@ class Renderer {
         const score = isNew ? row.result.score : row.score;
         const found = isNew ? row.result.found : row.found;
         const assisted = isNew ? row.status.assisted : row.assisted;
-        const label = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',shape:'形状寻异'})[row.mode] || '挑战';
+        const label = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',endless:'无尽挑战',shape:'形状寻异（旧）'})[row.mode] || '挑战';
         const date = row.date || '日期未知';
         const stamp = Number(row.endedAt || row.time || 0);
         const time = stamp ? new Date(stamp).toLocaleString() : '';
@@ -582,7 +590,7 @@ class Renderer {
     const modern = row.schemaVersion === 2 && row.result;
     const result = modern ? row.result : row;
     const status = modern ? row.status : row;
-    const mode = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',shape:'形状寻异'})[row.mode] || '挑战';
+    const mode = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',endless:'无尽挑战',shape:'形状寻异（旧）'})[row.mode] || '挑战';
     const endReason = status.endReason || (status.failed ? 'failed' : 'legacy');
     const reasonLabel = ({ timeout: '时间结束', failed: '挑战失败', completed: '完成挑战', quit: '主动结束', legacy: '旧版记录' })[endReason] || '其他';
     const start = Number(row.startedAt) || 0;
@@ -881,7 +889,10 @@ class Renderer {
         const y = 271 + i * 54;
         this.rounded(31, y, 313, 45, 11, i % 2 ? '#FAF9FF' : '#F0EEFF');
         this.text(row.rank, 48, y + 28, 14, i < 3 ? '#6254D9' : '#6B6E8F', 30, 700, 'center');
-        this.text(row.nickname, 91, y + 27, 13, '#39365F', 160, 600);
+        if (row.title) {
+          this.text(row.nickname, 91, y + 20, 13, '#39365F', 160, 600);
+          this.text(`称号 · ${row.title}`, 91, y + 38, 11, '#C14E91', 160, 600);
+        } else this.text(row.nickname, 91, y + 27, 13, '#39365F', 160, 600);
         this.text(`${row.score} 分`, 325, y + 27, 13, '#6254D9', 65, 700, 'right');
       });
       this.text(a.rankData.mine ? `我的最佳：${a.rankData.mine.score} 分` +

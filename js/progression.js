@@ -21,7 +21,7 @@ const SHOP = Object.freeze({
 const AD_DAILY_CAP = 5, AD_ITEM_DAILY_CAP = 2, AD_REPAIR_MONTHLY_CAP = 2;
 const TASKS = Object.freeze([
   { id: 'play3', title: '完成 3 局挑战', target: 3, reward: 30, field: 'plays' },
-  { id: 'combo20', title: '单局最高连击达到 20', target: 20, reward: 40, field: 'combo' },
+  { id: 'combo20', title: '单局最高连击达到 12', target: 12, reward: 40, field: 'combo' },
   { id: 'levels2', title: '完成 2 次闯关挑战', target: 2, reward: 50, field: 'levels' }
 ]);
 
@@ -46,8 +46,8 @@ const TITLE_REWARDS = Object.freeze([
   {id:'title_color', achievementId:'combo30', name:'色彩大师', desc:'单局最高连击达到 30'},
   {id:'title_level', achievementId:'level5', name:'闯关先锋', desc:'完成 5 次闯关挑战'},
   {id:'title_daily', achievementId:'daily7', name:'每日行者', desc:'连续 7 天完成每日挑战'},
-  {id:'title_speed', achievementId:'speed25', name:'极速猎手', desc:'完成 25 局极速挑战'},
-  {id:'title_shape', achievementId:'shape25', name:'形态观察家', desc:'完成 25 局形状寻异'},
+  {id:'title_speed', achievementId:'speed25', name:'极速猎手', desc:'完成 15 局极速挑战'},
+  {id:'title_shape', achievementId:'shape25', name:'形态观察家', desc:'完成 15 局规则突变（含原形状寻异）'},
   {id:'title_legend', achievementId:'round200', name:'传奇观察者', desc:'累计完成 200 局'}
 ]);
 
@@ -60,10 +60,10 @@ const ACHIEVEMENTS = Object.freeze([
   { id: 'round50', title: '持之以恒', desc: '累计完成 50 局', type: 'rounds', target: 50, reward: 100 },
   { id: 'dailyTotal7', title: '每日达人', desc: '累计完成 7 次每日挑战', type: 'daily', target: 7, reward: 80 },
   { id: 'score100', title: '高分玩家', desc: '单局找到 25 块', type: 'found', target: 25, reward: 60 },
-  { id: 'speed10', title: '极速反应', desc: '完成 10 局极速挑战', type: 'mode', mode: 'speed', target: 10, reward: 50 },
-  { id: 'memory10', title: '过目不忘', desc: '完成 10 局记忆挑战', type: 'mode', mode: 'memory', target: 10, reward: 50 },
-  { id: 'chaos10', title: '规则大师', desc: '完成 10 局规则突变', type: 'mode', mode: 'chaos', target: 10, reward: 50 },
-  { id: 'shape10', title: '形态观察家', desc: '完成 10 局形状寻异', type: 'mode', mode: 'shape', target: 10, reward: 60 },
+  { id: 'speed10', title: '极速反应', desc: '完成 5 局极速挑战', type: 'mode', mode: 'speed', target: 5, reward: 50 },
+  { id: 'memory10', title: '过目不忘', desc: '完成 5 局记忆挑战', type: 'mode', mode: 'memory', target: 5, reward: 50 },
+  { id: 'chaos10', title: '规则大师', desc: '完成 5 局规则突变', type: 'mode', mode: 'chaos', target: 5, reward: 50 },
+  { id: 'shape10', title: '形态观察家', desc: '完成 5 局规则突变（含原形状寻异）', type: 'mode', mode: 'chaos', target: 5, reward: 60 },
   { id: 'daily3', title: '三日同行', desc: '连续 3 天完成每日挑战', type: 'streak', target: 3, reward: 30 },
   { id: 'daily7', title: '一周坚持', desc: '连续 7 天完成每日挑战', type: 'streak', target: 7, reward: 80 },
   { id: 'round10', title: '渐入佳境', desc: '累计完成 10 局', type: 'rounds', target: 10, reward: 30 },
@@ -77,12 +77,12 @@ const ACHIEVEMENTS = Object.freeze([
   { id: 'level10', title: '章节征服者', desc: '完成 10 次闯关挑战', type: 'levels', target: 10, reward: 100 },
   { id: 'daily3total', title: '每日常客', desc: '累计完成 3 次每日挑战', type: 'daily', target: 3, reward: 35 },
   { id: 'daily30total', title: '每日不缺席', desc: '累计完成 30 次每日挑战', type: 'daily', target: 30, reward: 150 },
-  { id: 'score150', title: '高分突破', desc: '单局找到 35 块', type: 'found', target: 35, reward: 80 },
-  { id: 'score200', title: '得分专家', desc: '单局找到 45 块（闯关长局可达）', type: 'found', target: 45, reward: 120 },
-  { id: 'speed25', title: '极速常胜军', desc: '完成 25 局极速挑战', type: 'mode', mode: 'speed', target: 25, reward: 100 },
-  { id: 'memory25', title: '记忆训练家', desc: '完成 25 局记忆挑战', type: 'mode', mode: 'memory', target: 25, reward: 100 },
-  { id: 'chaos25', title: '随机应变', desc: '完成 25 局规则突变', type: 'mode', mode: 'chaos', target: 25, reward: 100 },
-  { id: 'shape25', title: '形态收藏家', desc: '完成 25 局形状寻异', type: 'mode', mode: 'shape', target: 25, reward: 120 },
+  { id: 'score150', title: '高分突破', desc: '单局找到 30 块', type: 'found', target: 30, reward: 80 },
+  { id: 'score200', title: '得分专家', desc: '单局找到 35 块', type: 'found', target: 35, reward: 120 },
+  { id: 'speed25', title: '极速常胜军', desc: '完成 15 局极速挑战', type: 'mode', mode: 'speed', target: 15, reward: 100 },
+  { id: 'memory25', title: '记忆训练家', desc: '完成 15 局记忆挑战', type: 'mode', mode: 'memory', target: 15, reward: 100 },
+  { id: 'chaos25', title: '随机应变', desc: '完成 15 局规则突变', type: 'mode', mode: 'chaos', target: 15, reward: 100 },
+  { id: 'shape25', title: '形态收藏家', desc: '完成 15 局规则突变（含原形状寻异）', type: 'mode', mode: 'chaos', target: 15, reward: 120 },
   { id: 'daily14', title: '半月同行', desc: '连续 14 天完成每日挑战', type: 'streak', target: 14, reward: 120 },
   { id: 'daily30', title: '月度坚守', desc: '连续 30 天完成每日挑战', type: 'streak', target: 30, reward: 300 },
   { id: 'stars30', title: '星光收集者', desc: '累计获得 30 颗闯关星星', type: 'stars', target: 30, reward: 80 },
@@ -92,7 +92,7 @@ const ACHIEVEMENTS = Object.freeze([
 
 function initial(date) {
   return { version: 1, xp: 0, points: 0, level: 1, rounds: 0, levelRounds: 0, dailyRounds: 0,
-    bestCombo: 0, bestScore: 0, bestFound: 0, levelsCompleted:0, levelUnlocked:0, totalStars:0, levelBestStars:Array(45).fill(0), itemsUsed:0, inventory:{hint:0,freeze:0,shield:0}, themes:['mint'], theme:'mint', unlocked: [], equippedTitle:'', processed: [], modePlays:{speed:0,memory:0,chaos:0,shape:0}, dailyStreak:0, bestDailyStreak:0, lastDailyDate:'', daily: { date, plays: 0, combo: 0, levels: 0, claimed: [] }, checkin:{lastDate:'',streak:0,bestStreak:0,milestones:[]}, weekly:{key:weekKey(Date.now()),plays:0,combo:0,daily:0,claimed:[]} };
+    bestCombo: 0, bestScore: 0, bestFound: 0, levelsCompleted:0, levelUnlocked:0, totalStars:0, levelBestStars:Array(45).fill(0), itemsUsed:0, inventory:{hint:0,freeze:0,shield:0}, themes:['mint'], theme:'mint', unlocked: [], equippedTitle:'', processed: [], modePlays:{speed:0,memory:0,chaos:0,shape:0,endless:0}, dailyStreak:0, bestDailyStreak:0, lastDailyDate:'', daily: { date, plays: 0, combo: 0, levels: 0, claimed: [] }, checkin:{lastDate:'',streak:0,bestStreak:0,milestones:[]}, weekly:{key:weekKey(Date.now()),plays:0,combo:0,daily:0,claimed:[]} };
 }
 function dayKey(ms) { return new Date(ms + 28800000).toISOString().slice(0, 10); }
 function weekKey(ms) { const d = new Date(ms + 28800000); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day); return d.toISOString().slice(0,10); }
@@ -166,7 +166,10 @@ class Progression {
     s.bestScore = Math.max(0, Number(s.bestScore) || 0);
     s.levelsCompleted=Math.max(0,Number(s.levelsCompleted)||0);s.levelUnlocked=Math.max(0,Math.min(45,Number(s.levelUnlocked)||0));s.totalStars=Math.max(0,Number(s.totalStars)||0);s.levelBestStars=Array.isArray(s.levelBestStars)?s.levelBestStars.slice(0,45):Array(45).fill(0);while(s.levelBestStars.length<45)s.levelBestStars.push(0);s.itemsUsed=Math.max(0,Number(s.itemsUsed)||0);s.inventory=s.inventory&&typeof s.inventory==='object'?s.inventory:{hint:0,freeze:0,shield:0};['hint','freeze','shield'].forEach(k=>s.inventory[k]=Math.max(0,Number(s.inventory[k])||0));s.themes=Array.isArray(s.themes)&&s.themes.length?s.themes:['mint'];if(!s.themes.includes(s.theme))s.theme='mint';
     s.unlocked = Array.isArray(s.unlocked) ? s.unlocked : []; s.equippedTitle = typeof s.equippedTitle === 'string' ? s.equippedTitle : ''; s.processed = Array.isArray(s.processed) ? s.processed : [];
-    s.modePlays = s.modePlays && typeof s.modePlays === 'object' ? s.modePlays : {}; ['speed','memory','chaos','shape'].forEach(k=>s.modePlays[k]=Math.max(0,Number(s.modePlays[k])||0));
+    s.modePlays = s.modePlays && typeof s.modePlays === 'object' ? s.modePlays : {}; ['speed','memory','chaos','shape','endless'].forEach(k=>s.modePlays[k]=Math.max(0,Number(s.modePlays[k])||0));
+    // Shape mode merged into chaos (batch 3): legacy shape plays fold into
+    // the chaos counter once; shape stays as a frozen legacy display count.
+    if(!s.shapeMerged){s.modePlays.chaos+=s.modePlays.shape;s.shapeMerged=true;}
     s.dailyStreak=Math.max(0,Number(s.dailyStreak)||0); s.bestDailyStreak=Math.max(0,Number(s.bestDailyStreak)||0); s.lastDailyDate=typeof s.lastDailyDate==='string'?s.lastDailyDate:'';
     // Unified streak (batch 2): check-in and daily challenge share one
     // consecutive-days counter. Migration from the two legacy counters
@@ -316,7 +319,8 @@ class Progression {
       this.grantWeekly(s);
     }
     if (earns) {
-      if (['speed','memory','chaos','shape'].includes(mode)) s.modePlays[mode] = (s.modePlays[mode] || 0) + 1;
+      if (mode === 'shape') s.modePlays.chaos = (s.modePlays.chaos || 0) + 1; // legacy records count as chaos
+      else if (['speed','memory','chaos','endless'].includes(mode)) s.modePlays[mode] = (s.modePlays[mode] || 0) + 1;
       const daily = s.daily; daily.plays += 1; daily.combo = Math.max(daily.combo, Number(result.maxCombo) || 0);
       s.weekly.plays+=1;s.weekly.combo=Math.max(s.weekly.combo,Number(result.maxCombo)||0);if(mode==='daily')s.weekly.daily+=1;
       if (mode === 'levels' && record.status.completed) daily.levels += 1;

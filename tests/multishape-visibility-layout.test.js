@@ -18,9 +18,10 @@ test('ordinary color modes visibly use one non-square silhouette per round', () 
   assert(game.tileVariants.every(tile => tile.shape === second));
 });
 
-test('shape mode creates a distinct target silhouette while keeping colors equal', () => {
+test('chaos shape round creates a distinct target silhouette while keeping colors equal', () => {
   const game = new Engine();
-  game.start('shape', 0, 456, '', 0);
+  for (let seed = 1; seed < 200 && game.ruleType !== 'shape'; seed++) game.start('chaos', 0, seed, '', 0);
+  assert.equal(game.ruleType, 'shape');
   const target = game.targets[0];
   const common = game.tileVariants.find((_, index) => index !== target).shape;
   assert.notEqual(game.tileVariants[target].shape, common);

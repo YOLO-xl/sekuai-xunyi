@@ -82,8 +82,8 @@ function createService(db,options={}){
  const total=(await col.where({part}).count()).total;
  const rows=(await col.where({part}).orderBy('score','desc').orderBy('updated','asc').skip(page*5).limit(5).get()).data;
  const rank=async score=>1+(await col.where({part,score:db.command.gt(score)}).count()).total;
- const output=[];for(const r of rows)output.push({nickname:r.nickname,score:r.score,rank:await rank(r.score)});
- const mine=await get(db,C.best,hash(owner+':'+part));return {rows:output,page,total,hasNext:page<3&&(page+1)*5<Math.min(total,20),mine:mine?{score:mine.score,rank:await rank(mine.score)}:null,date};
+ const output=[];for(const r of rows)output.push({nickname:r.nickname,title:typeof r.title==='string'?r.title:'',score:r.score,rank:await rank(r.score)});
+ const mine=await get(db,C.best,hash(owner+':'+part));return {rows:output,page,total,hasNext:page<3&&(page+1)*5<Math.min(total,20),mine:mine?{score:mine.score,title:typeof mine.title==='string'?mine.title:'',rank:await rank(mine.score)}:null,date};
  }
  if(typeof event.token!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(event.token))fail('会话无效');
  return db.runTransaction(async tx=>{
@@ -92,6 +92,9 @@ function createService(db,options={}){
  if(action==='continue'){if(s.assisted)fail('无法续关或已使用');s.assisted=true;await set(tx,C.sessions,event.token,s);return {assisted:true}}
  if(s.assisted||event.assisted!==false)fail('辅助场次不能排名');
  const nickname=name(event.nickname);const {score,found,maxCombo,mistakes}=event;
+ // Equipped title (display only): same content filter as nickname, but an
+ // invalid title is dropped instead of blocking the score submission.
+ let title='';try{if(typeof event.title==='string'&&event.title.trim())title=name(event.title)}catch(_){title=''}
  if([score,found,maxCombo,mistakes].some(x=>!Number.isInteger(x)||x<0||x>10000))fail('成绩无效');
  let valid=maxCombo<=found&&(found===0||maxCombo>=1)&&found<=(now-s.started)/250+2&&mistakes<=(s.mode==='levels'?90:s.mode==='daily'?90:60);
  // Score scale (gameplay batch 1): per-tile base round(size^2/4) up to 9,
@@ -101,7 +104,8 @@ function createService(db,options={}){
  else valid=valid&&found<=(s.mode==='daily'?900:600)&&score>=found&&score<=found*36;
  if(!valid)fail('成绩未通过合理性检查');
  const part=partition(s.mode,s.date),id=hash(owner+':'+part),old=await get(tx,C.best,id);
- if(!old||score>old.score)await set(tx,C.best,id,{owner,part,mode:s.mode,date:s.date,nickname,score,updated:now});
+ if(!old||score>old.score)await set(tx,C.best,id,{owner,part,mode:s.mode,date:s.date,nickname,title,score,updated:now});
+ else if(old.title!==title||old.nickname!==nickname)await set(tx,C.best,id,{...old,nickname,title});
  s.used=true;await set(tx,C.sessions,event.token,s);return {saved:true,improved:!old||score>old.score,best:Math.max(score,old?old.score:0)};
  });
  };

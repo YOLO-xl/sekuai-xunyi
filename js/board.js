@@ -12,7 +12,8 @@ class Board{
   const timeOf=r=>r&&Number.isFinite(r.endedAt)?r.endedAt:r.time||0;
   const rows=this.history().filter(r=>r.mode===mode&&(mode!=='daily'||r.date===date)&&eligible(r))
    .sort((a,b)=>scoreOf(b)-scoreOf(a)||timeOf(a)-timeOf(b)).slice(0,20);
-  return{rows:rows.slice(page*5,page*5+5).map((r,i)=>({nickname:'本机挑战记录',score:scoreOf(r),rank:page*5+i+1})),mine:rows.length?{score:scoreOf(rows[0]),rank:null}:null,total:rows.length,page,hasNext:(page+1)*5<rows.length}
+  const title=(this.storage.progression.snapshot().currentTitle||{}).name||'';
+  return{rows:rows.slice(page*5,page*5+5).map((r,i)=>({nickname:'本机挑战记录',title,score:scoreOf(r),rank:page*5+i+1})),mine:rows.length?{score:scoreOf(rows[0]),rank:null}:null,total:rows.length,page,hasNext:(page+1)*5<rows.length}
  }
 }
 module.exports=Board;
