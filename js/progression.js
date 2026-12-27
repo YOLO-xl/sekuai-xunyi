@@ -2,6 +2,7 @@
 
 const KEY = 'xy-progression-v1';
 const BACKUP_KEY = 'xy-progression-backup';
+const HISTORY_KEY = 'xy-history-v1'; // owned by storage.js; read-only here for bestFound backfill
 // Economy (gameplay batch 2): six purchasable board themes on a price
 // ladder plus display-only cosmetics, so points keep a sink past day 4.
 // mint stays the free default. Prices of already-owned themes never claw
@@ -164,6 +165,23 @@ class Progression {
     s.rounds = Math.max(0, Number(s.rounds) || 0); s.levelRounds = Math.max(0, Number(s.levelRounds) || 0);
     s.dailyRounds = Math.max(0, Number(s.dailyRounds) || 0); s.bestCombo = Math.max(0, Number(s.bestCombo) || 0);
     s.bestScore = Math.max(0, Number(s.bestScore) || 0);
+    s.bestFound = Math.max(0, Math.floor(Number(s.bestFound) || 0));
+    // Saves from before bestFound existed (or with it lost) backfill from
+    // local history so found-caliber achievements keep their progress.
+    // Practice/item-assisted/quit rows never counted toward it in apply().
+    let backfilled = false;
+    if (!s.bestFound) {
+      try {
+        const rows = this.wx.getStorageSync(HISTORY_KEY);
+        if (Array.isArray(rows)) for (const row of rows) {
+          if (!row || typeof row !== 'object') continue;
+          const st = row.status || {};
+          if (st.practice || st.itemAssisted || st.endReason === 'quit') continue;
+          const found = Math.floor(Number(row.result ? row.result.found : row.found) || 0);
+          if (found > s.bestFound) { s.bestFound = found; backfilled = true; }
+        }
+      } catch (_) {}
+    }
     s.levelsCompleted=Math.max(0,Number(s.levelsCompleted)||0);s.levelUnlocked=Math.max(0,Math.min(45,Number(s.levelUnlocked)||0));s.totalStars=Math.max(0,Number(s.totalStars)||0);s.levelBestStars=Array.isArray(s.levelBestStars)?s.levelBestStars.slice(0,45):Array(45).fill(0);while(s.levelBestStars.length<45)s.levelBestStars.push(0);s.itemsUsed=Math.max(0,Number(s.itemsUsed)||0);s.inventory=s.inventory&&typeof s.inventory==='object'?s.inventory:{hint:0,freeze:0,shield:0};['hint','freeze','shield'].forEach(k=>s.inventory[k]=Math.max(0,Number(s.inventory[k])||0));s.themes=Array.isArray(s.themes)&&s.themes.length?s.themes:['mint'];if(!s.themes.includes(s.theme))s.theme='mint';
     s.unlocked = Array.isArray(s.unlocked) ? s.unlocked : []; s.equippedTitle = typeof s.equippedTitle === 'string' ? s.equippedTitle : ''; s.processed = Array.isArray(s.processed) ? s.processed : [];
     s.modePlays = s.modePlays && typeof s.modePlays === 'object' ? s.modePlays : {}; ['speed','memory','chaos','shape','endless'].forEach(k=>s.modePlays[k]=Math.max(0,Number(s.modePlays[k])||0));
@@ -191,7 +209,7 @@ class Progression {
       repairCount:Math.max(0,Number(ad.repairCount)||0)};
     // Weekly rewards auto-grant (batch 2): completed-but-unclaimed tasks
     // from older versions pay out on first read instead of expiring.
-    if (this.grantWeekly(s)) this.write(s);
+    if (this.grantWeekly(s) || backfilled) this.write(s);
     return s;
   }
   write(s) { try { this.wx.setStorageSync(KEY, s); return true; } catch (_) { return false; } }

@@ -853,9 +853,14 @@ class Renderer {
   }
 
   drawBoard(a) {
-    this.text(a.board.enabled ? '排行榜' : '本机挑战记录', 20, 101, 25, '#292653', 335, 700);
-    this.text(a.board.enabled ? '看看自己在挑战中的表现' : '本机记录 · 非跨设备排名',
-      20, 124, 11, '#6B6E8F', 335);
+    // Privacy declined: rows below are local history, so the page must not
+    // present itself as the cloud leaderboard; offer re-authorization.
+    const declined = a.board.enabled && a.privacyState === 'declined';
+    const cloudBoard = a.board.enabled && !declined;
+    this.text(declined ? '本机记录' : a.board.enabled ? '排行榜' : '本机挑战记录', 20, 101, 25, '#292653', 335, 700);
+    this.text(declined ? '未授权隐私 · 仅显示本机记录' : a.board.enabled ? '看看自己在挑战中的表现' : '本机记录 · 非跨设备排名',
+      20, 124, 11, '#6B6E8F', declined ? 210 : 335);
+    if (declined) this.button('授权看云榜', 240, 84, 115, 40, () => a.reauthorizePrivacy(), !a.busy);
     const labels = ['经典', '闯关', '每日'];
     labels.forEach((label, i) => {
       const x = 20 + i * 114;
@@ -899,7 +904,7 @@ class Renderer {
         (a.rankData.mine.rank ? ` · 排名 ${a.rankData.mine.rank}` : ' · 暂未进入前列')
         : '我的成绩：暂无已提交记录', 38, 551, 11, '#6B6E8F', 295);
     }
-    this.text(`第 ${a.rankPage + 1} 页 · ${a.board.enabled ? '最多展示前 20 名' : '本机历史记录'}`,
+    this.text(`第 ${a.rankPage + 1} 页 · ${cloudBoard ? '最多展示前 20 名' : '本机历史记录'}`,
       20, 600, 10, '#6B6E8F', 335);
     this.button('上一页', 20, 615, 100, 39, () => a.page(-1), !a.busy && a.rankPage > 0, true);
     this.button('刷新', 137, 615, 100, 39, () => a.loadBoard(), !a.busy, true);
