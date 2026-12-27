@@ -1,13 +1,17 @@
 'use strict';
 const crypto=require('crypto');
-const C={users:'xy_users',sessions:'xy_sessions',best:'xy_best'};
+const C={users:'xy_users',sessions:'xy_sessions',best:'xy_best',events:'xy_events'};
 const modes=['classic','levels','daily'];
 function fail(message){const e=Error(message);e.publicMessage=message;throw e}
 function hash(s){return crypto.createHash('sha256').update(s).digest('hex')}
 function dateAt(now){return new Date(now+28800000).toISOString().slice(0,10)}
 function dailySeed(day){let h=2166136261;for(const c of 'daily:'+day)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 function partition(mode,date){return mode+':'+date}
-function name(s){if(typeof s!=='string')fail('请输入昵称');s=s.trim();if([...s].length<1||[...s].length>16||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(s))fail('昵称需 1–16 字且不能含控制字符');return s}
+const SENSITIVE=['习近平','共产党','法轮功','台独','港独','疆独','藏独','六四','天安门事件','反共','色情','裸聊','约炮','援交','卖淫','嫖娼','赌博','博彩','赌场','六合彩','时时彩','代充','刷单','兼职赚钱','加微信','加qq','微信号','qq号','手机号','电话号码','客服电话','官方客服','管理员','系统通知'];
+function name(s){if(typeof s!=='string')fail('请输入昵称');s=s.trim();if([...s].length<1||[...s].length>16||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(s))fail('昵称需 1–16 字且不能含控制字符');
+ const flat=s.toLowerCase().replace(/[\s\-_.·•]/g,'');
+ if(SENSITIVE.some(w=>flat.includes(w))||/1[3-9]\d{9}/.test(flat)||/(qq|微信|vx|v信)[:：]?[a-z0-9_]{5,}/.test(flat)||/\d{7,}/.test(flat))fail('昵称含不适宜内容或联系方式，请换一个');
+ return s}
 function createService(db,options={}){
  const clock=options.now||Date.now,token=options.token||(()=>crypto.randomBytes(24).toString('hex'));
  const doc=(database,collection,id)=>database.collection(collection).doc(id);
@@ -17,8 +21,16 @@ function createService(db,options={}){
  return async function service(event,context){
  if(!context||!context.OPENID||!context.APPID)fail('需要真实微信调用身份');
  if(!event||typeof event!=='object'||Array.isArray(event)||Buffer.byteLength(JSON.stringify(event))>2048)fail('请求格式无效或过大');
- const action=event.action;if(!['session','continue','submit','leaderboard','deleteMine'].includes(action))fail('操作无效');
- const now=clock(),owner=hash(context.APPID+':'+context.OPENID);
+ const action=event.action;if(!['session','continue','submit','leaderboard','deleteMine','event'].includes(action))fail('操作无效');
+ const now=clock();
+ if(action==='event'){
+  // Aggregate funnel counter: date + event name only. Caller identity is
+  // neither stored nor hashed into this collection.
+  if(!/^(app_open|game_start|game_complete|game_fail|share_click|share_open)$/.test(String(event.name||'')))fail('事件无效');
+  const date=dateAt(now),id=`${date}:${event.name}`;
+  return db.runTransaction(async tx=>{const old=await get(tx,C.events,id);await set(tx,C.events,id,{date,name:event.name,count:((old&&old.count)||0)+1,updated:now});return{counted:true}});
+ }
+ const owner=hash(context.APPID+':'+context.OPENID);
  // Rate counter and deletion epoch serialize per authenticated player.
  const user=await db.runTransaction(async tx=>{let u=await get(tx,C.users,owner)||{epoch:0,window:now,hits:0,deleting:false};if(now-u.window>=60000){u.window=now;u.hits=0}if(u.hits>=60)fail('操作频繁，请一分钟后再试');if(u.deleting&&action!=='deleteMine')fail('正在删除数据，请稍后重试');u.hits++;await set(tx,C.users,owner,u);return u});
  if(action==='deleteMine'){
@@ -59,4 +71,4 @@ function createService(db,options={}){
  });
  };
 }
-module.exports={createService,C,dateAt,dailySeed};
+module.exports={createService,C,dateAt,dailySeed,name};

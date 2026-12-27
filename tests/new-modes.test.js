@@ -53,7 +53,7 @@ for(const [w,h] of [[320,568],[390,844],[430,932]]){
  const board={storage:{progression:{snapshot:()=>({theme:'mint',dailyStreak:2})}}};
  renderer.draw({screen:'modes',engine:memory,board,busy:false});
  for(const b of renderer.buttons)assert(renderer.y+(b.y+b.h)*renderer.scale<=h+1,`mode button outside ${w}x${h}`);
- renderer.draw({screen:'menu',board,busy:false,openModes(){},openBoard(){},openRecords(){},openProgression(){},openShop(){},help(){},start(){}});
+ renderer.draw({screen:'menu',board,busy:false,openModes(){},openBoard(){},openRecords(){},openProgression(){},openShop(){},help(){},start(){},share(){}});
  for(const b of renderer.buttons)assert(renderer.y+(b.y+b.h)*renderer.scale<=h+1,`menu button outside ${w}x${h}`);
 }
 console.log('New modes PASS: 15s speed timer, memory preview/reveal, shape/size/color rule rotation, local result/history, mobile mode-screen bounds.');
@@ -61,21 +61,21 @@ console.log('New modes PASS: 15s speed timer, memory preview/reveal, shape/size/
 // App integration: special modes remain local even when cloud ranking is configured.
 const createApp=require('../js/app');
 (async()=>{
- const appStore={};let cloudCalls=0;
+ const appStore={};let cloudCalls=0;const cloudActions=[];
  const ctx={setTransform(){},fillRect(){},fillText(){},measureText:s=>({width:String(s).length*7})};
  const canvas={getContext:()=>ctx};
  const fakeWx={
   createCanvas:()=>canvas,getWindowInfo:()=>({windowWidth:390,windowHeight:844,pixelRatio:2,statusBarHeight:24,safeArea:{left:0,right:390,top:24,bottom:820}}),
   getStorageSync:k=>appStore[k],setStorageSync:(k,v)=>{appStore[k]=JSON.parse(JSON.stringify(v));},getStorageInfoSync:()=>({keys:Object.keys(appStore)}),removeStorageSync:k=>delete appStore[k],
-  onError(){},onUnhandledRejection(){},onTouchStart(){},onHide(){},onShow(){},onWindowResize(){},cloud:{init(){},async callFunction(){cloudCalls++;return{result:{ok:true,data:{}}}}}
+  onError(){},onUnhandledRejection(){},onTouchStart(){},onHide(){},onShow(){},onWindowResize(){},cloud:{init(){},async callFunction({data}){cloudCalls++;cloudActions.push(data.action);return{result:{ok:true,data:{}}}}}
  };
  const app=createApp(fakeWx,{cloudEnvId:'configured-env',cloudFunctionName:'colorService',adUnitId:''},()=>1000,{set:()=>1,clear(){}});
  await app.start('speed');
- assert.equal(app.screen,'game');assert.equal(app.engine.mode,'speed');assert.equal(cloudCalls,0,'special modes must not call cloud session');
+ assert.equal(app.screen,'game');assert.equal(app.engine.mode,'speed');assert(!cloudActions.includes('session'),'special modes must not call cloud session');
  app.choose(app.engine.targets[0]);
- app.engine.finish('timeout',Date.now());app.end();
+ app.engine.finish('timeout',Date.now());app.end();assert(app.reveal,'timeout reveals answer');app.end();
  assert.equal(app.screen,'result');assert.equal(app.board.storage.history()[0].mode,'speed');assert.equal(app.board.storage.best('speed'),1);
- app.home();app.openModes();assert.equal(app.screen,'modes');await app.start('shape');assert.equal(app.screen,'game');assert.equal(app.engine.mode,'shape');assert.equal(cloudCalls,0,'shape mode must remain local');
+ app.home();app.openModes();assert.equal(app.screen,'modes');await app.start('shape');assert.equal(app.screen,'game');assert.equal(app.engine.mode,'shape');assert(!cloudActions.includes('session'),'shape mode must remain local');
  console.log('New mode app integration PASS: cloud configured but special mode remains local; result persisted; special-mode page reachable.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
 

@@ -74,11 +74,11 @@ test('cloud session failure falls back to a playable offline round after restart
 });
 
 test('home menu touch opens levels and daily and stays playable through first frame', async () => {
-  for (const [mode, y] of [['levels', 365 + 76], ['daily', 365 + 152]]) {
+  for (const [mode, y] of [['levels', 352 + 57], ['daily', 352 + 114]]) {
     const h = harness();
     const a = h.app;
     // Exercise the same canvas touch dispatch used by WeChat, not app.start().
-    h.tap(100, y + 32);
+    h.tap(100, y + 25);
     for (let i = 0; i < 8; i++) await Promise.resolve();
     assert.equal(a.screen, 'game', `${mode}: home menu should enter game`);
     assert.equal(a.engine.mode, mode);

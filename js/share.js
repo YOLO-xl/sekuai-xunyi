@@ -28,4 +28,14 @@ function challengeVerdict(challenge, mode, score) {
   if (score === challenge.score) return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 打平`;
   return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 还差 ${challenge.score - score} 分`;
 }
-module.exports = { buildSharePayload, parseChallenge, challengeVerdict, MODE_LABELS };
+// Eye grade for the result screen, by tiles found within each mode's clock.
+const GRADE_BARS = { classic: [25, 18, 11], daily: [32, 24, 15], speed: [14, 10, 6],
+  memory: [16, 11, 7], chaos: [22, 15, 9], shape: [22, 15, 9], levels: [60, 36, 18] };
+const GRADE_LABELS = { S: '火眼金睛', A: '眼力出众', B: '观察入微', C: '初露锋芒' };
+function eyeGrade(mode, found) {
+  const bars = GRADE_BARS[mode] || GRADE_BARS.classic;
+  const n = Math.max(0, Math.floor(Number(found) || 0));
+  const grade = n >= bars[0] ? 'S' : n >= bars[1] ? 'A' : n >= bars[2] ? 'B' : 'C';
+  return { grade, label: GRADE_LABELS[grade] };
+}
+module.exports = { buildSharePayload, parseChallenge, challengeVerdict, eyeGrade, MODE_LABELS };
