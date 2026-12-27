@@ -1,19 +1,31 @@
 'use strict';
-// Share payloads carry only mode + score, never identity or storage data.
+// Share payloads carry only mode + score (+ daily date), never identity or storage data.
+// Challenge scores are entertainment-grade: they travel in the query and are not server-verified.
 const MODE_LABELS = { classic: '经典挑战', levels: '闯关挑战', daily: '每日挑战', speed: '极速挑战', memory: '记忆挑战', chaos: '规则突变', shape: '形状寻异' };
 function buildSharePayload(state) {
   const mode = MODE_LABELS[state && state.mode] ? state.mode : 'classic';
   const score = Math.max(0, Math.floor(Number(state && state.score) || 0));
   const found = Math.max(0, Math.floor(Number(state && state.found) || 0));
+  const date = mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(String(state && state.date || '')) ? state.date : '';
   const title = score > 0
     ? `我在《色块寻异》${MODE_LABELS[mode]}找到 ${found} 块、得了 ${score} 分，你能超过我吗？`
     : '《色块寻异》：在一堆色块里，找出不一样的那一块';
-  return { title, query: `from=share&mode=${mode}&score=${score}&found=${found}` };
+  return { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${date ? `&date=${date}` : ''}` };
 }
-function parseChallenge(query) {
+function parseChallenge(query, today) {
   if (!query || query.from !== 'share') return null;
   const mode = MODE_LABELS[query.mode] ? query.mode : 'classic';
   const score = Math.max(0, Math.floor(Number(query.score) || 0));
-  return { mode, score, label: MODE_LABELS[mode] };
+  const found = Math.max(0, Math.floor(Number(query.found) || 0));
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(query.date || '')) ? query.date : '';
+  const expired = mode === 'daily' && !!date && !!today && date !== today;
+  return { mode, score, found, date, expired, label: MODE_LABELS[mode] };
 }
-module.exports = { buildSharePayload, parseChallenge, MODE_LABELS };
+// Verdict line for the result screen when this round answers a friend's challenge.
+function challengeVerdict(challenge, mode, score) {
+  if (!challenge || challenge.expired || challenge.mode !== mode || !(challenge.score > 0)) return '';
+  if (score > challenge.score) return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 你赢了！`;
+  if (score === challenge.score) return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 打平`;
+  return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 还差 ${challenge.score - score} 分`;
+}
+module.exports = { buildSharePayload, parseChallenge, challengeVerdict, MODE_LABELS };

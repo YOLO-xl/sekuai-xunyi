@@ -126,7 +126,7 @@ class Renderer {
     this.text('色块寻异', 68, 23, 17, '#25234F', 190, 700);
     this.text(subtitle || 'COLOR FINDER', 68, 40, 9, '#77799D', 190, 700);
     this.rounded(314, 12, 41, 25, 12, '#FFFFFF', '#E3E2F8');
-    this.text('V1.2', 334.5, 29, 7, '#6659C9', 37, 700, 'center');
+    this.text('V1.3', 334.5, 29, 7, '#6659C9', 37, 700, 'center');
   }
 
   draw(a) {
@@ -197,6 +197,7 @@ class Renderer {
       this.buttons.push({ x: 20, y, w: 335, h: 64, action: () => a.start(m.mode) });
     });
     this.buttons.push({ x: 20, y: 204, w: 335, h: 105, action: () => a.start('daily') });
+    if (a.challenge) { this.pill('一键挑战', 263, 60, 92, '#C14E91', '#FFFFFF'); this.buttons.push({ x: 263, y: 58, w: 92, h: 32, action: () => a.startChallenge() }); }
     this.pill('更多玩法', 278, 329, 77, '#E5E2FF', '#6254C8');
     this.buttons.push({ x: 270, y: 321, w: 85, h: 32, action: () => a.openModes() });
     this.button('排行榜', 20, 608, 78, 43, () => a.openBoard(), !a.busy, true);
@@ -341,13 +342,15 @@ class Renderer {
       this.button(a.config.adUnitId ? '观看视频续关' : '开发模拟续关', 230, 346, 109, 48,
         () => a.continue(), !a.busy);
     }
+    const verdict=require('./share').challengeVerdict(a.challenge,e.mode,e.score);
+    if(verdict)this.text(verdict,187.5,425,13,'#C14E91',335,700,'center');
     this.button('再挑战一次', 20, 435, 160, 48, () => a.start(e.mode), !a.busy);
     this.button('返回首页', 195, 435, 160, 48, () => a.home(), !a.busy, true);
     this.button(e.itemAssisted?'道具辅助局 · 不参与共享榜单':a.board.enabled ? '确认昵称并提交个人最佳' : '本机记录 · 未开启云端榜单',
       20, 500, 335, 47, () => a.submit(), !a.busy && !!a.token && e.rankable(), true);
     this.button('排行榜', 20, 561, 100, 47,
       () => a.openBoard(e.mode), !a.busy, true);
-    this.button('分享挑战好友', 130, 561, 125, 47,
+    this.button(verdict?'回挑战好友':'分享挑战好友', 130, 561, 125, 47,
       () => a.share(), !a.busy);
     this.button('个人成绩', 265, 561, 90, 47,
       () => a.openRecords('result'), !a.busy, true);

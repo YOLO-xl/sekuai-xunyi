@@ -31,3 +31,17 @@ assert.equal(app.challenge.score, 500);
 app.share();
 assert(calls.some(c => c[0] === 'share'));
 console.log('Share PASS: payload, challenge parse, menu/handler registration, launch challenge.');
+
+// v1.3 closure: daily date, expiry, verdict, one-tap challenge start.
+const { challengeVerdict } = require('../js/share');
+assert.equal(buildSharePayload({ mode: 'daily', score: 10, found: 2, date: '2026-12-27' }).query,
+  'from=share&mode=daily&score=10&found=2&date=2026-12-27');
+assert.equal(parseChallenge({ from: 'share', mode: 'daily', score: '10', date: '2026-12-26' }, '2026-12-27').expired, true);
+assert.equal(parseChallenge({ from: 'share', mode: 'daily', score: '10', date: '2026-12-27' }, '2026-12-27').expired, false);
+assert(challengeVerdict({ mode: 'classic', score: 500 }, 'classic', 600).includes('你赢了'));
+assert(challengeVerdict({ mode: 'classic', score: 500 }, 'classic', 400).includes('还差 100'));
+assert.equal(challengeVerdict({ mode: 'classic', score: 500 }, 'daily', 600), '');
+app.startChallenge();
+assert.equal(app.screen, 'game');
+assert.equal(app.engine.mode, 'classic');
+console.log('Share closure PASS: date/expiry/verdict/one-tap start.');

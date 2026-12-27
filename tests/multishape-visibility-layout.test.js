@@ -44,6 +44,6 @@ test('home daily card text baselines are separated and shape previews are drawn'
   const dailyRows = textCalls.filter(item => ['连续每日挑战 2 天','眼力热身','每一局都是一次全新的色彩挑战。'].includes(item.value)).map(item=>item.y);
   assert.deepEqual(dailyRows,[254,280,300]);
   // Menu illustration invokes six vector draws (each with fill + stroke).
-  assert.equal(textCalls.some(item=>item.value==='V1.2'),true);
+  assert.equal(textCalls.some(item=>item.value==='V1.3'),true);
   assert(shapeFillCount >= 6, 'homepage should visibly draw six different vector shapes');
 });

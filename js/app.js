@@ -98,9 +98,10 @@ module.exports=function createApp(wx,config,clock,scheduler){
  a.closeTitleGallery=()=>{a.screen='progression';a.draw()};
  a.equipTitle=id=>{const ok=a.board.storage.progression.equipTitle(id);a.message=ok?(id?'称号已佩戴':'已取消称号'):'该称号尚未解锁';a.draw()};
  a.help=()=>wx.showModal({title:'寻异 · 玩法与隐私',content:'找出颜色不同的方块。部分轮次会出现双目标或相近颜色干扰项，请按屏幕提示判断。闯关共 45 关、三章，每关可获 1–3 星；每日按 UTC+8 同题。限时模式退后台仍计时。\n默认仅本机保存历史；配置云环境后，开局/查榜会调用云函数并取得微信身份用于去重。只有主动确认后才公开昵称与成绩，可在榜单页删除。\n默认关闭广告和开发模拟。无虚假用户或微信好友榜。',showCancel:false});
- a.sharePayload=()=>buildSharePayload({mode:a.engine.mode,score:a.engine.score,found:a.engine.found});
+ a.sharePayload=()=>buildSharePayload({mode:a.engine.mode,score:a.engine.score,found:a.engine.found,date:a.engine.date});
  a.share=()=>{a.telemetry.track('share_click',a.engine.mode||'');if(wx.shareAppMessage)wx.shareAppMessage(a.sharePayload())};
- a.applyChallenge=query=>{const c=parseChallenge(query);if(!c)return false;a.challenge=c;a.telemetry.track('share_open',c.mode);a.message=c.score>0?`好友在${c.label}得了 ${c.score} 分，来挑战他`:'好友邀请你来找不同';return true};
+ a.applyChallenge=query=>{const c=parseChallenge(query,day());if(!c)return false;a.challenge=c;a.telemetry.track('share_open',c.mode);a.message=c.expired?'好友的每日挑战已过期，来玩今天的同题':c.score>0?`好友在${c.label}得了 ${c.score} 分`:'好友邀请你来找不同';if(a.screen==='menu')a.draw();return true};
+ a.startChallenge=()=>{if(a.challenge&&!a.busy)a.start(a.challenge.mode)};
  try{if(wx.showShareMenu)wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})}catch(_){}
  if(wx.onShareAppMessage)wx.onShareAppMessage(()=>a.sharePayload());
  if(wx.onShareTimeline)wx.onShareTimeline(()=>{const p=a.sharePayload();return{title:p.title,query:p.query}});
