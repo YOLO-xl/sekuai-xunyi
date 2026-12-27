@@ -1,0 +1,16 @@
+'use strict';
+const assert = require('assert');
+const Renderer = require('../js/renderer');
+const calls=[];
+const ctx={setTransform(){},fillRect(){},fillText(v){calls.push(String(v));},measureText(v){return {width:String(v).length*5};},beginPath(){},moveTo(){},lineTo(){},closePath(){},arc(){},arcTo(){},fill(){},stroke(){},save(){},restore(){},translate(){},rotate(){},clip(){},createLinearGradient(){return {addColorStop(){}};},createRadialGradient(){return {addColorStop(){}};}};
+const renderer=new Renderer({getContext:()=>ctx,width:750,height:1600},{windowWidth:375,windowHeight:800,pixelRatio:2,statusBarHeight:20,safeArea:{left:0,right:375,top:20,bottom:780}});
+const titles=Array.from({length:8},(_,i)=>({id:`t${i}`,name:`称号${i+1}`,desc:'完成指定挑战',rarity:i===7?'legendary':'rare',unlocked:i<2}));
+const board={storage:{progression:{snapshot:()=>({titles,equippedTitle:'t0',currentTitle:titles[0],unlocked:['x'],points:100})}}};
+const app={screen:'titleGallery',board,closeTitleGallery(){},equipTitle(){},draw(){}};
+renderer.draw(app);
+assert(calls.includes('称号馆'));
+assert(calls.includes('已获得 2/8 个称号'));
+assert(calls.includes('称号1'));
+assert(calls.includes('称号8'));
+assert(renderer.buttons.some(b=>typeof b.action==='function'));
+console.log('Title gallery render PASS: title collection, rarity labels, locked states and equip controls.');

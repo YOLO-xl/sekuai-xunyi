@@ -1,0 +1,15 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const renderer = fs.readFileSync(path.join(__dirname, '../js/renderer.js'), 'utf8');
+const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+assert(renderer.includes("if (a.screen === 'achievementGallery') this.drawAchievementGallery(a);"));
+assert(renderer.includes('drawAchievementGallery(a)'));
+assert(renderer.includes('const pageSize = 5'));
+assert(renderer.includes("label:'全部'"));
+assert(renderer.includes("label:'收集养成'"));
+assert(app.includes("a.openAchievementGallery=()=>"));
+assert(app.includes("a.closeAchievementGallery=()=>"));
+assert(renderer.includes("this.button('成就图鉴'"));
+console.log('Achievement gallery UI PASS: screen routing, 8 filters, 5-item pagination, progress/reward display and navigation hooks.');

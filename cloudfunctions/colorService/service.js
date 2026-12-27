@@ -1,0 +1,62 @@
+'use strict';
+const crypto=require('crypto');
+const C={users:'xy_users',sessions:'xy_sessions',best:'xy_best'};
+const modes=['classic','levels','daily'];
+function fail(message){const e=Error(message);e.publicMessage=message;throw e}
+function hash(s){return crypto.createHash('sha256').update(s).digest('hex')}
+function dateAt(now){return new Date(now+28800000).toISOString().slice(0,10)}
+function dailySeed(day){let h=2166136261;for(const c of 'daily:'+day)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function partition(mode,date){return mode+':'+date}
+function name(s){if(typeof s!=='string')fail('请输入昵称');s=s.trim();if([...s].length<1||[...s].length>16||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/.test(s))fail('昵称需 1–16 字且不能含控制字符');return s}
+function createService(db,options={}){
+ const clock=options.now||Date.now,token=options.token||(()=>crypto.randomBytes(24).toString('hex'));
+ const doc=(database,collection,id)=>database.collection(collection).doc(id);
+ async function get(database,collection,id){return (await doc(database,collection,id).get()).data||null}
+ async function set(database,collection,id,data){const {_id,_openid,...clean}=data;await doc(database,collection,id).set({data:clean})}
+ async function purge(collection,owner){for(let i=0;i<200;i++){const rows=(await db.collection(collection).where({owner}).limit(100).get()).data;if(!rows.length)return;await Promise.all(rows.map(r=>doc(db,collection,r._id).remove()))}fail('数据较多，请再次删除')}
+ return async function service(event,context){
+ if(!context||!context.OPENID||!context.APPID)fail('需要真实微信调用身份');
+ if(!event||typeof event!=='object'||Array.isArray(event)||Buffer.byteLength(JSON.stringify(event))>2048)fail('请求格式无效或过大');
+ const action=event.action;if(!['session','continue','submit','leaderboard','deleteMine'].includes(action))fail('操作无效');
+ const now=clock(),owner=hash(context.APPID+':'+context.OPENID);
+ // Rate counter and deletion epoch serialize per authenticated player.
+ const user=await db.runTransaction(async tx=>{let u=await get(tx,C.users,owner)||{epoch:0,window:now,hits:0,deleting:false};if(now-u.window>=60000){u.window=now;u.hits=0}if(u.hits>=60)fail('操作频繁，请一分钟后再试');if(u.deleting&&action!=='deleteMine')fail('正在删除数据，请稍后重试');u.hits++;await set(tx,C.users,owner,u);return u});
+ if(action==='deleteMine'){
+ await db.runTransaction(async tx=>{const u=await get(tx,C.users,owner);if(u.deleting&&u.deletingUntil>now)fail('删除正在处理，请一分钟后重试');u.epoch++;u.deleting=true;u.deletingUntil=now+60000;await set(tx,C.users,owner,u)});
+ await purge(C.best,owner);await purge(C.sessions,owner);
+ await db.runTransaction(async tx=>{const u=await get(tx,C.users,owner);u.deleting=false;u.deletedAt=now;await set(tx,C.users,owner,u)});
+ return {deleted:true};
+ }
+ if(action==='session'){
+ if(!modes.includes(event.mode))fail('玩法无效');const mode=event.mode,date=mode==='daily'?dateAt(now):'',seed=mode==='daily'?dailySeed(date):crypto.randomBytes(4).readUInt32LE(0),id=token();
+ await db.runTransaction(async tx=>{const u=await get(tx,C.users,owner);if(u.deleting||u.epoch!==user.epoch)fail('身份状态已改变，请重开');await set(tx,C.sessions,id,{owner,epoch:u.epoch,mode,date,seed,started:now,expires:now+7200000,assisted:false,used:false})});
+ return {token:id,seed,date};
+ }
+ if(action==='leaderboard'){
+ const mode=event.mode,date=mode==='daily'?(event.date||dateAt(now)):'';if(!modes.includes(mode)|| (mode==='daily'&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)))fail('玩法或日期无效');
+ const page=event.page===undefined?0:event.page;if(!Number.isInteger(page)||page<0||page>3)fail('页码无效');const part=partition(mode,date),col=db.collection(C.best);
+ const total=(await col.where({part}).count()).total;
+ const rows=(await col.where({part}).orderBy('score','desc').orderBy('updated','asc').skip(page*5).limit(5).get()).data;
+ const rank=async score=>1+(await col.where({part,score:db.command.gt(score)}).count()).total;
+ const output=[];for(const r of rows)output.push({nickname:r.nickname,score:r.score,rank:await rank(r.score)});
+ const mine=await get(db,C.best,hash(owner+':'+part));return {rows:output,page,total,hasNext:page<3&&(page+1)*5<Math.min(total,20),mine:mine?{score:mine.score,rank:await rank(mine.score)}:null,date};
+ }
+ if(typeof event.token!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(event.token))fail('会话无效');
+ return db.runTransaction(async tx=>{
+ const u=await get(tx,C.users,owner),s=await get(tx,C.sessions,event.token);
+ if(!s||s.owner!==owner||s.epoch!==u.epoch||u.deleting||s.expires<now||s.used)fail('场次无效、过期或已提交');
+ if(action==='continue'){if(s.mode!=='levels'||s.assisted)fail('无法续关或已使用');s.assisted=true;await set(tx,C.sessions,event.token,s);return {assisted:true}}
+ if(s.assisted||event.assisted!==false)fail('辅助场次不能排名');
+ const nickname=name(event.nickname);const {score,found,maxCombo,mistakes}=event;
+ if([score,found,maxCombo,mistakes].some(x=>!Number.isInteger(x)||x<0||x>10000))fail('成绩无效');
+ let valid=maxCombo<=found&&(found===0||maxCombo>=1)&&found<=(now-s.started)/50+2;
+ if(s.mode==='levels')valid=valid&&found<=180&&mistakes<=90&&score>=found&&score<=found*4;
+ else valid=valid&&found<=(s.mode==='daily'?900:600)&&score>=found&&score<=found*4;
+ if(!valid)fail('成绩未通过合理性检查');
+ const part=partition(s.mode,s.date),id=hash(owner+':'+part),old=await get(tx,C.best,id);
+ if(!old||score>old.score)await set(tx,C.best,id,{owner,part,mode:s.mode,date:s.date,nickname,score,updated:now});
+ s.used=true;await set(tx,C.sessions,event.token,s);return {saved:true,improved:!old||score>old.score,best:Math.max(score,old?old.score:0)};
+ });
+ };
+}
+module.exports={createService,C,dateAt,dailySeed};

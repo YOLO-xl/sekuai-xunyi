@@ -1,0 +1,248 @@
+'use strict';
+
+const { day } = require('./engine');
+const { validateResult, SCHEMA_VERSION } = require('./result');
+const Progression = require('./progression');
+
+const HISTORY_KEY = 'xy-history-v1';
+const MIGRATION_KEY = 'xy-storage-v1:migrated';
+const QUEUE_KEY = 'xy-sync-queue-v1';
+const LIMIT = 120;
+const MODES = ['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'shape'];
+
+class Storage {
+  constructor(wx) {
+    this.wx = wx;
+    this.progression = new Progression(wx);
+    this.migrate();
+  }
+
+  read(key, fallback) {
+    try {
+      const value = this.wx.getStorageSync(key);
+      return value === undefined || value === null ? fallback : value;
+    } catch (_) { return fallback; }
+  }
+
+  write(key, value) {
+    try { this.wx.setStorageSync(key, value); return true; }
+    catch (_) { return false; }
+  }
+
+  bestKey(mode, date = '') {
+    return `xy-best-v1:${mode}:${mode === 'daily' ? date : ''}`;
+  }
+
+  scoreOf(row) {
+    return row && row.schemaVersion === SCHEMA_VERSION && row.result
+      ? row.result.score : Number(row && row.score) || 0;
+  }
+
+  isEligible(row) {
+    if (!row) return false;
+    if (row.schemaVersion === SCHEMA_VERSION && row.status) {
+      return row.status.rankable === true && row.status.assisted !== true;
+    }
+    return row.rankable !== false && row.assisted !== true;
+  }
+
+  best(mode, date = '') {
+    if (!MODES.includes(mode)) return 0;
+    const key = this.bestKey(mode, date);
+    const stored = Number(this.read(key, 0));
+    const validStored = Number.isFinite(stored) && stored > 0 ? stored : 0;
+    // 历史记录是成绩事实来源：删除纪录后允许个人最佳下降，避免残留旧高分。
+    const derived = this.history().reduce((max, row) => {
+      const dateMatches = mode !== 'daily' || row.date === date;
+      return row.mode === mode && dateMatches && this.isEligible(row)
+        ? Math.max(max, this.scoreOf(row)) : max;
+    }, 0);
+    if (derived !== validStored) this.write(key, derived);
+    return derived;
+  }
+
+  setBest(mode, date, score) {
+    if (!MODES.includes(mode)) return false;
+    const current = Number(this.read(this.bestKey(mode, date), 0)) || 0;
+    const next = Math.max(current, Number(score) || 0);
+    return this.write(this.bestKey(mode, date), next) ? next : false;
+  }
+
+  normalize(row) {
+    if (!row || !MODES.includes(row.mode)) return null;
+    if (row.schemaVersion === SCHEMA_VERSION && row.result && row.status) {
+      try {
+        validateResult(row);
+        return row;
+      } catch (_) { return null; }
+    }
+    const score = Number(row.score);
+    if (!Number.isFinite(score) || score < 0) return null;
+    const rawTime = Number.isFinite(row.endedAt) ? row.endedAt : Number.isFinite(row.time) ? row.time : Date.now();
+    const time = Math.max(0, rawTime);
+    const startedAt = Number.isFinite(row.startedAt) && row.startedAt >= 0 ? row.startedAt : time;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(row.date || '') ? row.date : day(startedAt);
+    return {
+      id: typeof row.id === 'string' && row.id ? row.id : `legacy-${row.mode}-${time}-${score}`,
+      schemaVersion: 1,
+      mode: row.mode,
+      date,
+      startedAt,
+      endedAt: time,
+      score,
+      found: finite(row.found),
+      maxCombo: finite(row.maxCombo),
+      mistakes: finite(row.mistakes),
+      assisted: row.assisted === true,
+      failed: row.failed === true,
+      rankable: row.rankable !== false && row.assisted !== true,
+      time
+    };
+  }
+
+  sortRows(rows) {
+    return rows.sort((a, b) => {
+      const at = Number(a.endedAt) || Number(a.time) || 0;
+      const bt = Number(b.endedAt) || Number(b.time) || 0;
+      return bt - at;
+    }).slice(0, LIMIT);
+  }
+
+  saveResult(record) {
+    try { validateResult(record); } catch (_) { return null; }
+    const rows = this.history();
+    const existing = rows.find(item => item.id === record.id);
+    if (existing) { this.progression.apply(existing); return existing; }
+    const next = this.sortRows([record, ...rows]);
+    if (!this.write(HISTORY_KEY, next)) return null;
+    this.progression.apply(record);
+    if (this.isEligible(record)) this.setBest(record.mode, record.date, record.result.score);
+    return record;
+  }
+
+  deleteRecord(id) {
+    if (typeof id !== 'string' || !id) return false;
+    const rows = this.history();
+    const remaining = rows.filter(row => row.id !== id);
+    if (remaining.length === rows.length) return false;
+    if (!this.write(HISTORY_KEY, this.sortRows(remaining))) return false;
+    // 历史记录是个人最佳的权威来源；best() 会按剩余记录即时重算。
+    // 尝试同步缓存，但缓存写入失败不应把已经成功的历史删除误报为失败。
+    try {
+      const info = this.wx.getStorageInfoSync();
+      const keys = Array.isArray(info && info.keys) ? info.keys : [];
+      keys.filter(key => key.startsWith('xy-best-v1:')).forEach(key => {
+        const parts = key.split(':');
+        const mode = parts[1];
+        const date = parts.slice(2).join(':');
+        if (!MODES.includes(mode)) return;
+        const best = remaining.reduce((max, row) => row.mode === mode && (mode !== 'daily' || row.date === date) && this.isEligible(row)
+          ? Math.max(max, this.scoreOf(row)) : max, 0);
+        this.write(key, best);
+      });
+    } catch (_) { /* best() 仍会从历史重新计算 */ }
+    return true;
+  }
+
+  records(mode = '', page = 0, pageSize = 4) {
+    const validMode = mode === '' || mode === 'special' || MODES.includes(mode);
+    if (!validMode) return { rows: [], total: 0, page: 0, hasNext: false };
+    const specialModes = ['speed','memory','chaos','shape'];
+    const rows = this.history().filter(row => !mode || (mode === 'special' ? specialModes.includes(row.mode) : row.mode === mode));
+    const safePageSize = Math.max(1, Math.min(10, Number(pageSize) || 4));
+    const total = rows.length;
+    const maxPage = Math.max(0, Math.ceil(total / safePageSize) - 1);
+    const currentPage = Math.max(0, Math.min(maxPage, Math.floor(Number(page) || 0)));
+    return {
+      rows: rows.slice(currentPage * safePageSize, (currentPage + 1) * safePageSize),
+      total,
+      page: currentPage,
+      hasNext: (currentPage + 1) * safePageSize < total
+    };
+  }
+
+  history() {
+    const raw = this.read(HISTORY_KEY, []);
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const rows = [];
+    for (const item of raw) {
+      const row = this.normalize(item);
+      if (!row || seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push(row);
+    }
+    return this.sortRows(rows);
+  }
+
+  migrate() {
+    // 迁移标记最后写入：任一前置写入失败，下次启动仍会重试。
+    if (this.read(MIGRATION_KEY, false) === true) {
+      if (!Array.isArray(this.read(QUEUE_KEY, null))) this.write(QUEUE_KEY, []);
+      return;
+    }
+    const raw = this.read(HISTORY_KEY, []);
+    const rows = Array.isArray(raw) ? raw : [];
+    const normalized = [];
+    const seen = new Set();
+    for (const item of rows) {
+      const row = this.normalize(item);
+      if (!row || seen.has(row.id)) continue;
+      seen.add(row.id);
+      normalized.push(row);
+    }
+    if (!this.write(HISTORY_KEY, this.sortRows(normalized))) return;
+    const queue = this.read(QUEUE_KEY, []);
+    if (!Array.isArray(queue) && !this.write(QUEUE_KEY, [])) return;
+    this.write(MIGRATION_KEY, true);
+  }
+
+  saveRound(engine, startedAt, endedAt = Date.now()) {
+    if (!engine || engine.assisted || !MODES.includes(engine.mode)) return null;
+    const mode = engine.mode;
+    const date = mode === 'daily' ? engine.date : day(startedAt);
+    const record = this.normalize({
+      id: `${mode}-${endedAt}-${Math.random().toString(36).slice(2, 9)}`,
+      mode, date, startedAt, endedAt, time: endedAt,
+      score: finite(engine.score), found: finite(engine.found), maxCombo: finite(engine.maxCombo),
+      mistakes: finite(engine.mistakes), assisted: engine.assisted,
+      failed: engine.failed, rankable: typeof engine.rankable === 'function' ? engine.rankable() : true
+    });
+    if (!record) return null;
+    const rows = this.history();
+    if (!this.write(HISTORY_KEY, this.sortRows([record, ...rows]))) return null;
+    if (this.isEligible(record)) this.setBest(mode, date, record.score);
+    return record;
+  }
+
+  syncQueue() {
+    const queue = this.read(QUEUE_KEY, []);
+    return Array.isArray(queue) ? queue.filter(item => item && typeof item.id === 'string') : [];
+  }
+
+  enqueue(record) {
+    if (!record || typeof record.id !== 'string' || !record.id) return false;
+    const queue = this.syncQueue().filter(item => item.id !== record.id);
+    queue.push({ id: record.id, createdAt: Date.now(), status: 'pending' });
+    return this.write(QUEUE_KEY, queue.slice(-LIMIT));
+  }
+
+  clear() {
+    try {
+      const info = this.wx.getStorageInfoSync();
+      const keys = Array.isArray(info && info.keys) ? info.keys : [];
+      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      for (const key of targets) this.wx.removeStorageSync(key);
+      const remaining = this.wx.getStorageInfoSync().keys || [];
+      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+    } catch (_) { return false; }
+  }
+}
+
+function finite(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, number) : 0;
+}
+
+Storage.KEYS = { HISTORY_KEY, MIGRATION_KEY, QUEUE_KEY, LIMIT };
+module.exports = Storage;
