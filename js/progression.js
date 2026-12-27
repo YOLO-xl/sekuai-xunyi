@@ -43,7 +43,7 @@ const ACHIEVEMENTS = Object.freeze([
   { id: 'level1', title: '初次突破', desc: '完成一次闯关挑战', type: 'levels', target: 1, reward: 30 },
   { id: 'round50', title: '持之以恒', desc: '累计完成 50 局', type: 'rounds', target: 50, reward: 100 },
   { id: 'dailyTotal7', title: '每日达人', desc: '累计完成 7 次每日挑战', type: 'daily', target: 7, reward: 80 },
-  { id: 'score100', title: '高分玩家', desc: '单局获得 100 分', type: 'score', target: 100, reward: 60 },
+  { id: 'score100', title: '高分玩家', desc: '单局找到 25 块', type: 'found', target: 25, reward: 60 },
   { id: 'speed10', title: '极速反应', desc: '完成 10 局极速挑战', type: 'mode', mode: 'speed', target: 10, reward: 50 },
   { id: 'memory10', title: '过目不忘', desc: '完成 10 局记忆挑战', type: 'mode', mode: 'memory', target: 10, reward: 50 },
   { id: 'chaos10', title: '规则大师', desc: '完成 10 局规则突变', type: 'mode', mode: 'chaos', target: 10, reward: 50 },
@@ -56,13 +56,13 @@ const ACHIEVEMENTS = Object.freeze([
   { id: 'round200', title: '专注大师', desc: '累计完成 200 局', type: 'rounds', target: 200, reward: 200 },
   { id: 'combo15', title: '连击进阶', desc: '单局最高连击达到 15', type: 'combo', target: 15, reward: 35 },
   { id: 'combo20', title: '连击高手', desc: '单局最高连击达到 20', type: 'combo', target: 20, reward: 50 },
-  { id: 'combo50', title: '连击传奇', desc: '单局最高连击达到 50', type: 'combo', target: 50, reward: 150 },
+  { id: 'combo50', title: '连击传奇', desc: '单局最高连击达到 50（闯关长局可达）', type: 'combo', target: 50, reward: 150 },
   { id: 'level5', title: '闯关熟手', desc: '完成 5 次闯关挑战', type: 'levels', target: 5, reward: 60 },
   { id: 'level10', title: '章节征服者', desc: '完成 10 次闯关挑战', type: 'levels', target: 10, reward: 100 },
   { id: 'daily3total', title: '每日常客', desc: '累计完成 3 次每日挑战', type: 'daily', target: 3, reward: 35 },
   { id: 'daily30total', title: '每日不缺席', desc: '累计完成 30 次每日挑战', type: 'daily', target: 30, reward: 150 },
-  { id: 'score150', title: '高分突破', desc: '单局获得 150 分', type: 'score', target: 150, reward: 80 },
-  { id: 'score200', title: '得分专家', desc: '单局获得 200 分', type: 'score', target: 200, reward: 120 },
+  { id: 'score150', title: '高分突破', desc: '单局找到 35 块', type: 'found', target: 35, reward: 80 },
+  { id: 'score200', title: '得分专家', desc: '单局找到 45 块（闯关长局可达）', type: 'found', target: 45, reward: 120 },
   { id: 'speed25', title: '极速常胜军', desc: '完成 25 局极速挑战', type: 'mode', mode: 'speed', target: 25, reward: 100 },
   { id: 'memory25', title: '记忆训练家', desc: '完成 25 局记忆挑战', type: 'mode', mode: 'memory', target: 25, reward: 100 },
   { id: 'chaos25', title: '随机应变', desc: '完成 25 局规则突变', type: 'mode', mode: 'chaos', target: 25, reward: 100 },
@@ -76,7 +76,7 @@ const ACHIEVEMENTS = Object.freeze([
 
 function initial(date) {
   return { version: 1, xp: 0, points: 0, level: 1, rounds: 0, levelRounds: 0, dailyRounds: 0,
-    bestCombo: 0, bestScore: 0, levelsCompleted:0, levelUnlocked:0, totalStars:0, levelBestStars:Array(45).fill(0), itemsUsed:0, inventory:{hint:0,freeze:0,shield:0}, themes:['mint'], theme:'mint', unlocked: [], equippedTitle:'', processed: [], modePlays:{speed:0,memory:0,chaos:0,shape:0}, dailyStreak:0, bestDailyStreak:0, lastDailyDate:'', daily: { date, plays: 0, combo: 0, levels: 0, claimed: [] }, checkin:{lastDate:'',streak:0,bestStreak:0,milestones:[]}, weekly:{key:weekKey(Date.now()),plays:0,combo:0,daily:0,claimed:[]} };
+    bestCombo: 0, bestScore: 0, bestFound: 0, levelsCompleted:0, levelUnlocked:0, totalStars:0, levelBestStars:Array(45).fill(0), itemsUsed:0, inventory:{hint:0,freeze:0,shield:0}, themes:['mint'], theme:'mint', unlocked: [], equippedTitle:'', processed: [], modePlays:{speed:0,memory:0,chaos:0,shape:0}, dailyStreak:0, bestDailyStreak:0, lastDailyDate:'', daily: { date, plays: 0, combo: 0, levels: 0, claimed: [] }, checkin:{lastDate:'',streak:0,bestStreak:0,milestones:[]}, weekly:{key:weekKey(Date.now()),plays:0,combo:0,daily:0,claimed:[]} };
 }
 function dayKey(ms) { return new Date(ms + 28800000).toISOString().slice(0, 10); }
 function weekKey(ms) { const d = new Date(ms + 28800000); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day); return d.toISOString().slice(0,10); }
@@ -92,6 +92,7 @@ function progressValue(state, achievement) {
   if (achievement.type === 'levels') return state.levelRounds;
   if (achievement.type === 'daily') return state.dailyRounds;
   if (achievement.type === 'score') return state.bestScore;
+  if (achievement.type === 'found') return state.bestFound || 0;
   if (achievement.type === 'mode') return state.modePlays && state.modePlays[achievement.mode] || 0;
   if (achievement.type === 'streak') return state.bestDailyStreak || state.dailyStreak || 0;
   if (achievement.type === 'stars') return state.totalStars || 0;
@@ -150,6 +151,7 @@ class Progression {
     if (earns) {
       s.rounds += 1; s.bestCombo = Math.max(s.bestCombo, Number(result.maxCombo) || 0);
       s.bestScore = Math.max(s.bestScore, Number(result.score) || 0);
+    s.bestFound = Math.max(s.bestFound || 0, Number(result.found) || 0);
       if (mode === 'levels' && record.status.completed) {s.levelRounds += 1;s.levelsCompleted+=1;}
       if(mode==='levels')s.levelUnlocked=Math.max(s.levelUnlocked,Math.max(0,Math.min(45,Number(result.levelReached)||0)));
       if(Array.isArray(result.levelStars))result.levelStars.slice(0,45).forEach((v,i)=>{s.levelBestStars[i]=Math.max(s.levelBestStars[i]||0,Math.max(0,Math.min(3,Number(v)||0)));});s.totalStars=s.levelBestStars.reduce((n,v)=>n+v,0);

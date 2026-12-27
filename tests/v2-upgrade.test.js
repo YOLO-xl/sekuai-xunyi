@@ -14,7 +14,7 @@ assert.equal(eyeGrade('classic', 18).grade, 'A');
 assert.equal(eyeGrade('classic', 11).grade, 'B');
 assert.equal(eyeGrade('classic', 3).grade, 'C');
 assert.equal(eyeGrade('daily', 32).grade, 'S');
-assert.equal(eyeGrade('speed', 14).grade, 'S');
+assert.equal(eyeGrade('speed', 10).grade, 'S'); // pre-calibrated bar (batch3)
 
 // Capsule avoidance: version pill moves left of an injected menu button.
 const ctx = { setTransform() {}, fillRect() {}, drawImage() {}, measureText: s => ({ width: [...s].length * 7 }), fillText() {} };

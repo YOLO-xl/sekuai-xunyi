@@ -10,7 +10,9 @@ function buildSharePayload(state) {
   const title = score > 0
     ? `我在《色块寻异》${MODE_LABELS[mode]}找到 ${found} 块、得了 ${score} 分，你能超过我吗？`
     : '《色块寻异》：在一堆色块里，找出不一样的那一块';
-  return { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${date ? `&date=${date}` : ''}` };
+  const payload = { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${date ? `&date=${date}` : ''}` };
+  if (state && typeof state.imageUrl === 'string' && state.imageUrl) payload.imageUrl = state.imageUrl;
+  return payload;
 }
 const SCORE_CAPS = { classic: 200, daily: 300, speed: 120, memory: 120, chaos: 200, shape: 200, levels: 720 };
 function validDate(d) {
@@ -35,8 +37,11 @@ function challengeVerdict(challenge, mode, score) {
   return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 还差 ${challenge.score - score} 分`;
 }
 // Eye grade for the result screen, by tiles found within each mode's clock.
-const GRADE_BARS = { classic: [25, 18, 11], daily: [32, 24, 15], speed: [14, 10, 6],
-  memory: [16, 11, 7], chaos: [22, 15, 9], shape: [22, 15, 9], levels: [60, 36, 18] };
+// Pre-calibrated by reachability (2026-12-27, no live data yet): memory S
+// 16->11 (preview time eats ~half the clock) and speed S 14->10 (15s clock)
+// were near-unreachable. Re-calibrate against real distributions post-launch.
+const GRADE_BARS = { classic: [25, 18, 11], daily: [32, 24, 15], speed: [10, 7, 4],
+  memory: [11, 8, 5], chaos: [22, 15, 9], shape: [22, 15, 9], levels: [60, 36, 18] };
 const GRADE_LABELS = { S: '火眼金睛', A: '眼力出众', B: '观察入微', C: '初露锋芒' };
 function eyeGrade(mode, found) {
   const bars = GRADE_BARS[mode] || GRADE_BARS.classic;

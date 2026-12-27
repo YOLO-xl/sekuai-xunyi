@@ -2,6 +2,7 @@
 
 const BoardLayout = require('./board-layout');
 const ShapeRenderer = require('./shape-renderer');
+const { VERSION } = require('./version');
 const RARITY_META = {common:{label:'普通',color:'#7D8798',bg:'#EEF1F5'},rare:{label:'稀有',color:'#2686C7',bg:'#E6F3FC'},epic:{label:'史诗',color:'#8656C7',bg:'#F1EAFE'},legendary:{label:'传说',color:'#C17B25',bg:'#FFF2D9'}};
 function ProgressionRarity(key){return RARITY_META[key]||RARITY_META.common;}
 
@@ -102,7 +103,7 @@ class Renderer {
   }
 
   pill(label, x, y, w, bg = '#E9E8FF', fg = '#5547C8') {
-    this.rounded(x, y, w, 25, 13, bg);
+    this.rounded(x, y, w, 25, 11, bg);
     this.text(label, x + w / 2, y + 17, 11, fg, w - 12, 700, 'center');
   }
 
@@ -162,14 +163,14 @@ class Renderer {
   }
 
   header(subtitle) {
-    this.rounded(20, 7, 38, 38, 12, '#5144C8');
-    this.roundedGradient(20, 7, 38, 38, 12, '#8A69F4', '#36BDE2');
+    this.rounded(20, 7, 38, 38, 11, '#5144C8');
+    this.roundedGradient(20, 7, 38, 38, 11, '#8A69F4', '#36BDE2');
     this.text('异', 39, 33, 20, '#FFFFFF', 28, 700, 'center');
     this.text('色块寻异', 68, 23, 17, '#25234F', 190, 700);
     this.text(subtitle || 'COLOR FINDER', 68, 40, 9, '#77799D', 190, 700);
     const vx = this.versionPillX === undefined ? 314 : this.versionPillX;
-    this.rounded(vx, 12, 41, 25, 12, '#FFFFFF', '#E3E2F8');
-    this.text('V2.0', vx + 20.5, 29, 7, '#6659C9', 37, 700, 'center');
+    this.rounded(vx, 12, 41, 25, 11, '#FFFFFF', '#E3E2F8');
+    this.text(VERSION, vx + 20.5, 29, 11, '#6659C9', 37, 700, 'center');
   }
 
   draw(a) {
@@ -207,7 +208,7 @@ class Renderer {
     this.text('发现不同，点亮观察力', 20, 106, 27, '#292653', 335, 700);
     this.text('在一堆色块里，找出不一样的那一块', 20, 128, 12, '#777B9D', 335);
     // New-player guide (disappears after the first finished round).
-    this.rounded(20, 140, 335, 26, 13, isNew ? '#FFF0F6' : '#F0EEFF', isNew ? '#F6C9DD' : '#E0DCFA');
+    this.rounded(20, 140, 335, 26, 11, isNew ? '#FFF0F6' : '#F0EEFF', isNew ? '#F6C9DD' : '#E0DCFA');
     this.text(isNew ? '新手引导：找出颜色不一样的那一块，点它' : '连击越高倍率越高，好友挑战在下方发起',
       187.5, 157, 11, isNew ? '#C14E91' : '#6254D9', 320, 600, 'center');
     // Daily hero card.
@@ -216,7 +217,7 @@ class Renderer {
     this.pill('DAILY COLOR QUEST', 36, 186, 126, 'rgba(255,255,255,0.2)', '#FFFFFF');
     const streak = (this.snap(a) || {}).dailyStreak || 0;
     this.text(streak ? `连续每日挑战 ${streak} 天` : '每日同题 · 45 秒', 36, 232, 15, '#FFFFFF', 200, 700);
-    this.text('每天同一道题，和好友比眼力', 36, 248, 10, '#E7E8FF', 215);
+    this.text('每天同一道题，和好友比眼力', 36, 248, 11, '#E7E8FF', 215);
     const previews = [
       ['circle', '#FFB45E'], ['triangle', '#FFB45E'], ['hexagon', '#48E4D4'],
       ['diamond', '#48E4D4'], ['star', '#FFB45E'], ['roundedSquare', '#48E4D4']
@@ -226,10 +227,10 @@ class Renderer {
     });
     // Primary CTA (pink-orange, the only one on screen). Pushed first so the
     // first tappable button always starts classic mode.
-    this.rounded(20, 266, 335, 54, 18, 'rgba(242,78,140,0.35)');
-    this.roundedGradient(20, 262, 335, 54, 18, '#F24E8C', '#FF9A3D');
+    this.rounded(20, 266, 335, 54, 20, 'rgba(242,78,140,0.35)');
+    this.roundedGradient(20, 262, 335, 54, 20, '#F24E8C', '#FF9A3D');
     this.text('▶ 开始游戏', 187.5, 290, 20, '#FFFFFF', 300, 700, 'center');
-    this.text('经典挑战 · 30 秒限时', 187.5, 307, 10, 'rgba(255,255,255,0.9)', 300, 500, 'center');
+    this.text('经典挑战 · 30 秒限时', 187.5, 307, 11, 'rgba(255,255,255,0.9)', 300, 500, 'center');
     this.buttons.push({ x: 20, y: 262, w: 335, h: 54, action: () => a.start('classic') });
     this.buttons.push({ x: 20, y: 176, w: 335, h: 78, action: () => a.start('daily') });
     if (a.challenge) this.buttons.push({ x: 263, y: 49, w: 92, h: 40, action: () => a.startChallenge() });
@@ -247,25 +248,27 @@ class Renderer {
       this.rounded(32, y + 8, 34, 34, 11, m.color);
       this.text(i === 0 ? '30' : i === 1 ? '45' : '日', 49, y + 31, 14, m.accent, 32, 700, 'center');
       this.text(m.title, 80, y + 22, 14, '#292653', 170, 700);
-      this.text(m.desc, 80, y + 39, 10, '#777B9D', 210);
+      this.text(m.desc, 80, y + 39, 11, '#777B9D', 210);
       this.pill(m.tag, 279, y + 12, 62, m.color, m.accent);
       this.buttons.push({ x: 20, y, w: 335, h: 50, action: () => a.start(m.mode) });
     });
     // Friend challenge first-level entry (official friend-interaction incentive).
     this.rounded(18, 522, 339, 56, 20, 'rgba(54,190,220,0.35)');
-    this.rounded(20, 524, 335, 52, 19, '#FFFFFF', '#BFE9F5');
+    this.rounded(20, 524, 335, 52, 20, '#FFFFFF', '#BFE9F5');
     this.rounded(34, 534, 32, 32, 11, '#FCE4F2');
     this.text('战', 50, 556, 15, '#C14E91', 28, 700, 'center');
     this.text('好友挑战', 80, 546, 14, '#292653', 170, 700);
-    this.text('发起挑战，和好友比谁找得更多', 80, 564, 10, '#777B9D', 220);
+    this.text('发起挑战，和好友比谁找得更多', 80, 564, 11, '#777B9D', 220);
     this.pill('发起', 293, 537, 48, '#C14E91', '#FFFFFF');
     this.buttons.push({ x: 20, y: 524, w: 335, h: 52, action: () => (a.shareFriendChallenge || a.share) && (a.shareFriendChallenge || a.share)() });
     this.button('排行榜', 20, 588, 162, 46, () => a.openBoard(), !a.busy, true);
     this.button('成长中心', 193, 588, 162, 46, () => a.openProgression('menu'), !a.busy, true);
     this.text(a.board.enabled ? '云端排行榜已配置' : '离线模式 · 成绩仅保存在当前设备',
       187.5, 656, 11, '#6B6E8F', 335, 400, 'center');
-    this.text('玩法与隐私说明', 187.5, 686, 11, '#6B6E8F', 160, 500, 'center');
-    this.buttons.push({ x: 95, y: 664, w: 185, h: 40, action: () => a.help() });
+    this.text('玩法与隐私说明', 100, 686, 11, '#6B6E8F', 160, 500, 'center');
+    this.buttons.push({ x: 20, y: 664, w: 160, h: 40, action: () => a.help() });
+    this.text(a.a11yAssist ? '色觉辅助：开' : '色觉辅助：关', 275, 686, 11, a.a11yAssist ? '#C14E91' : '#6B6E8F', 160, 600, 'center');
+    this.buttons.push({ x: 195, y: 664, w: 160, h: 40, action: () => a.toggleA11y && a.toggleA11y() });
   }
 
   drawModes(a) {
@@ -289,16 +292,16 @@ class Renderer {
         this.text(['闪','忆','变'][i],58,y+45,20,m.accent,40,700,'center');
       }
       this.text(m.title,96,y+27,15,'#292653',160,700);
-      this.text(m.desc,96,y+46,9,'#777B9D',220);
+      this.text(m.desc,96,y+46, 11,'#777B9D',220);
       const best=a.board.storage.best?a.board.storage.best(m.mode):0;
-      this.text(`最佳 ${best} 分 · ${(p.modePlays&&p.modePlays[m.mode])||0}/10 局`,96,y+65,9,'#6B6E8F',220);
+      this.text(`最佳 ${best} 分 · ${(p.modePlays&&p.modePlays[m.mode])||0}/10 局`,96,y+65, 11,'#6B6E8F',220);
       this.pill(m.tag,275,y+12,65,m.color,m.accent);
       this.buttons.push({x:20,y,w:335,h:80,action:()=>a.start(m.mode)});
     });
     this.card(20,528,335,72,'#F0EEFF');
     this.text('挑战目标',36,551,13,'#39365F',120,700);
-    this.text('每种特殊玩法累计完成 10 局，可解锁专属成就与积分。',36,571,9,'#777B9D',300);
-    this.text(`每日连续 ${(p.dailyStreak)||0} 天 · 历史最佳 ${(p.bestDailyStreak)||0} 天`,36,588,9,'#6254D9',300,600);
+    this.text('每种特殊玩法累计完成 10 局，可解锁专属成就与积分。',36,571, 11,'#777B9D',300);
+    this.text(`每日连续 ${(p.dailyStreak)||0} 天 · 历史最佳 ${(p.bestDailyStreak)||0} 天`,36,588, 11,'#6254D9',300,600);
     this.button('返回首页',20,620,335,42,()=>a.backModes(),true,true);
   }
 
@@ -310,7 +313,7 @@ class Renderer {
     let left = null;
     if (e.mode === 'levels') {
       this.text('当前关卡', 38, 132, 11, '#6B6E8F', 100);
-      this.text(`${Math.min(45,e.levelIndex+1)} / 45`, 38, 165, 25, '#233B2E', 130, 700);
+      this.text(`${Math.min(45,e.levelIndex+1)} / 45`, 38, 165, 25, '#292653', 130, 700);
       this.text(`累计星星 ${e.totalStars} / 135`, 38, 183, 11, '#6B6E8F', 150);
       this.text('剩余机会', 210, 132, 11, '#6B6E8F', 100);
       this.text(`${e.lives}`, 210, 165, 25, '#E57B55', 100, 700);
@@ -319,13 +322,13 @@ class Renderer {
       this.text('剩余时间', 38, 132, 11, '#6B6E8F', 100);
       const urgent = left < 5;
       this.text(`${left.toFixed(1)}s`, 38, 165, 25,
-        urgent ? (Math.floor(a.now() / 250) % 2 ? '#E5484D' : '#FF8A8A') : left <= 8 ? '#E76E72' : '#233B2E', 130, 700);
+        urgent ? (Math.floor(a.now() / 250) % 2 ? '#E5484D' : '#FF8A8A') : left <= 8 ? '#E76E72' : '#292653', 130, 700);
       this.text('当前得分', 210, 132, 11, '#6B6E8F', 100);
       this.text(`${e.score}`, 210, 165, 25, '#6254D9', 100, 700);
       // A quiet progress rail adds urgency without changing the restrained palette.
       this.rounded(38, 176, 299, 4, 2, '#E4E5F3');
       this.rounded(38, 176, 299 * Math.max(0, Math.min(1, left / (e.mode === 'daily' ? 45 : e.mode === 'speed' ? 15 : 30))), 4, 2,
-        urgent ? '#E5484D' : left <= 10 ? '#D58A72' : '#3DBFC2');
+        urgent ? '#E5484D' : left <= 10 ? '#D58A72' : '#36BEDC');
     }
     const previewing=e.mode==='memory'&&e.phase==='preview';
     const instruction=previewing?'记住棋盘':e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
@@ -348,7 +351,7 @@ class Renderer {
       this.rounded(minX-9,minY-9,maxX-minX+18,maxY-minY+18,21,null,'rgba(54,190,220,0.35)');
       this.rounded(minX-8,minY-8,maxX-minX+16,maxY-minY+16,20,null,'#36BEDC');
     }
-    this.rounded(minX-7,minY-7,maxX-minX+14,maxY-minY+14,19,'#C9C5EA');
+    this.rounded(minX-7,minY-7,maxX-minX+14,maxY-minY+14,20,'#C9C5EA');
     this.rounded(minX-5,minY-9,maxX-minX+10,maxY-minY+14,17,frame,'#FFFFFF');
     const boardColors=previewing&&Array.isArray(e.previewColors)?e.previewColors:e.colors;
     boardColors.forEach((color, i) => {
@@ -372,6 +375,12 @@ class Renderer {
         ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'rgba(242,78,140,0.45)',variant.rotation||0,1.26);
       }
       if(e.effects&&e.effects.hint===i)ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'#F4C45E',variant.rotation||0,Math.min(1.15,drawScale+0.12));
+      if(a.a11yAssist&&!previewing&&e.targets&&e.targets.includes(i)){
+        // Color-vision assist: white corner dot + ring on the odd tile.
+        // Rounds played with assist are marked non-rankable in app.start.
+        ShapeRenderer.draw(this.ctx,shape,cx,y+cell/2,cell,null,'rgba(255,255,255,0.95)',variant.rotation||0,drawScale+0.08);
+        const c=this.ctx;if(c.beginPath&&c.arc){c.beginPath();c.arc(x+cell-7,y+7,4,0,Math.PI*2);c.fillStyle='#FFFFFF';c.fill();c.beginPath();c.arc(x+cell-7,y+7,2.2,0,Math.PI*2);c.fillStyle='#C14E91';c.fill();}
+      }
       if(e.selectedTargets&&e.selectedTargets.includes(i))ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'#FFFFFF',variant.rotation||0,Math.min(1.18,drawScale+0.18));
       if(active&&this.ctx.globalAlpha!==undefined){ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,feedback.kind==='hit'?'#FFFFFF':'#E76E72',variant.rotation||0,drawScale+0.1);}
       this.buttons.push({ x, y, w: cell, h: cell, board: true, cx: x + cell / 2, cy: y + cell / 2, action: () => a.choose(i) });
@@ -388,17 +397,17 @@ class Renderer {
 
     // Fixed footer begins below the board viewport; it can never cover a tile.
     this.card(20, 552, 335, 62);
-    this.text('连续命中', 38, 576, 10, '#6B6E8F', 100);
-    if (e.combo >= 5) this.rounded(34, 580, 86, 26, 13, 'rgba(54,190,220,0.16)', '#36BEDC');
-    this.text(`${e.combo} 连击`, 38, 599, 17, e.combo >= 10 ? '#E58B45' : e.combo >= 5 ? '#1593B5' : '#6254D9', 120, 700);
+    this.text('连续命中', 38, 576, 11, '#6B6E8F', 100);
+    if (e.combo >= 5) this.rounded(34, 580, 86, 26, 11, 'rgba(54,190,220,0.16)', '#36BEDC');
+    this.text(`${e.combo} 连击`, 38, 599, 17, e.combo >= 10 ? '#E58B45' : e.combo >= 5 ? '#238FCB' : '#6254D9', 120, 700);
     this.text(`倍率 ×${e.multiplier().toString().replace('.5','½')}`, 128, 599, 12, e.combo >= 5 ? '#E58B45' : '#6B6E8F', 80, 700);
-    this.text('本轮最高', 230, 576, 10, '#6B6E8F', 100);
+    this.text('本轮最高', 230, 576, 11, '#6B6E8F', 100);
     this.text(`${e.maxCombo}`, 230, 599, 17, '#302D5B', 80, 700);
     const inv=a.board&&a.board.storage&&a.board.storage.progression?this.snap(a).inventory:{hint:0,freeze:0,shield:0};
     this.button(`提示 ${inv.hint||0}`,20,620,101,29,()=>a.useItem('hint'),!a.busy,true);
     this.button(`冻结 ${inv.freeze||0}`,137,620,101,29,()=>a.useItem('freeze'),!a.busy&&e.mode!=='levels',true);
     this.button(`保护 ${inv.shield||0}`,254,620,101,29,()=>a.useItem('shield'),!a.busy,true);
-    if (a.message) this.text(a.message, 187.5, 660, 10, '#77799D', 330, 400, 'center');
+    if (a.message) this.text(a.message, 187.5, 660, 11, '#77799D', 330, 400, 'center');
     this.button('结束本轮', 20, 678, 335, 35, () => a.end(), !a.busy, true);
   }
 
@@ -410,9 +419,9 @@ class Renderer {
     const grade = require('./share').eyeGrade(e.mode, e.found);
     this.rounded(282, 178, 56, 56, 16, grade.grade === 'S' ? '#FFF2D9' : '#F0EEFF', grade.grade === 'S' ? '#F4C45E' : '#DCD9FA');
     this.text(grade.grade, 310, 212, 26, grade.grade === 'S' ? '#C17B25' : '#6254D9', 48, 700, 'center');
-    this.text(`眼力评级 · ${grade.label}`, 310, 228, 8, '#6B6E8F', 54, 600, 'center');
+    this.text(grade.label, 310, 228, 11, '#6B6E8F', 54, 600, 'center');
     if (a.newRecord) {
-      this.rounded(196, 116, 159, 28, 14, 'rgba(244,196,94,0.25)', '#F4C45E');
+      this.rounded(196, 116, 159, 28, 11, 'rgba(244,196,94,0.25)', '#F4C45E');
       this.text('★ 新纪录', 275.5, 135, 13, '#C17B25', 145, 700, 'center');
     }
     this.text('本轮得分', 38, 194, 11, '#6B6E8F', 120);
@@ -428,6 +437,14 @@ class Renderer {
       this.text('观看完整激励视频后恢复 1 次机会', 36, 382, 11, '#9B8060', 290);
       this.button(a.config.adUnitId ? '观看视频续关' : '开发模拟续关', 230, 346, 109, 48,
         () => a.continue(), !a.busy);
+    }
+    if (!(e.canContinue() && a.canReward())) {
+      // No continue card: fill the gap with a round summary instead of blank.
+      this.card(20, 331, 335, 82, '#F5F2FF');
+      this.text('本局小结', 36, 357, 13, '#39365F', 120, 700);
+      const modeLabel = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',shape:'形状寻异'})[e.mode] || '挑战';
+      this.text(`${modeLabel} · 找到 ${e.found} 块 · 最高连击 ${e.maxCombo} · 眼力 ${grade.grade} 级`, 36, 380, 11, '#6B6E8F', 305);
+      this.text(e.mode==='levels' ? `累计星星 ${e.totalStars} / 135` : `本模式最佳 ${a.best()} 分${a.newRecord ? '（本局刷新）' : ''}`, 36, 400, 11, '#6254D9', 305, 600);
     }
     const verdict=require('./share').challengeVerdict(a.challenge,e.mode,e.score);
     if(verdict)this.text(verdict,187.5,425,13,'#C14E91',335,700,'center');
@@ -445,8 +462,8 @@ class Renderer {
     const earned = a.newAchievements || [];
     if (earned.length) {
       const first = earned[0], rarity = ProgressionRarity(first.rarity);
-      this.rounded(20, 615, 335, 43, 12, rarity.bg, rarity.color);
-      this.text(`成就解锁 · ${rarity.label}`, 34, 632, 9, rarity.color, 120, 700);
+      this.rounded(20, 615, 335, 43, 11, rarity.bg, rarity.color);
+      this.text(`成就解锁 · ${rarity.label}`, 34, 632, 11, rarity.color, 120, 700);
       this.text(`${first.title}  +${first.reward} 积分${earned.length > 1 ? `  · 另解锁 ${earned.length - 1} 项` : ''}`, 34, 649, 11, '#39365F', 305, 700);
     } else { this.text(a.message, 187.5, 642, 11, '#77799D', 330, 400, 'center'); }
   }
@@ -474,15 +491,15 @@ class Renderer {
     bests.forEach((item, i) => {
       const x = 36 + i * colW;
       if (i) this.rounded(x - 10, cardY + 18, 1, 48, 1, '#E4E5F3');
-      this.text(item.label, x, cardY + 31, 10, '#6B6E8F', colW - 10);
+      this.text(item.label, x, cardY + 31, 11, '#6B6E8F', colW - 10);
       this.text(`${item.score} 分`, x, cardY + 59, 19, '#6254D9', colW - 10, 700);
     });
     this.text(`历史记录 · ${a.recordData.total} 局`, 20, 311, 15, '#302D5B', 220, 700);
     const rows = a.recordData.rows || [];
     if (!rows.length) {
       this.card(20, 329, 335, 250);
-      this.text('还没有成绩记录', 187.5, 432, 17, '#66766C', 260, 600, 'center');
-      this.text('完成一局挑战后，成绩会保存在这里。', 187.5, 458, 11, '#9AA49D', 290, 400, 'center');
+      this.text('还没有成绩记录', 187.5, 432, 17, '#6B6E8F', 260, 600, 'center');
+      this.text('完成一局挑战后，成绩会保存在这里。', 187.5, 458, 11, '#6B6E8F', 290, 400, 'center');
     } else {
       rows.forEach((row, i) => {
         const y = 329 + i * 72;
@@ -497,12 +514,12 @@ class Renderer {
         const time = stamp ? new Date(stamp).toLocaleString() : '';
         const duration = isNew ? row.duration : Math.max(0, stamp - Number(row.startedAt || stamp));
         this.text(`${label}  ·  ${date}`, 34, y + 23, 12, '#39365F', 220, 600);
-        this.text(`${found || 0} 次发现  ·  ${(duration / 1000).toFixed(1)} 秒${assisted ? '  ·  辅助练习' : ''}`, 34, y + 46, 10, assisted ? '#A87950' : '#6B6E8F', 205);
+        this.text(`${found || 0} 次发现  ·  ${(duration / 1000).toFixed(1)} 秒${assisted ? '  ·  辅助练习' : ''}`, 34, y + 46, 11, assisted ? '#A87950' : '#6B6E8F', 205);
         this.text(`${score} 分`, 267, y + 28, 15, '#6254D9', 70, 700, 'right');
         this.button('详情', 278, y + 34, 61, 25, () => a.openRecordDetail(row.id), true, true);
       });
     }
-    this.text(`第 ${a.recordPage + 1} 页`, 20, 637, 10, '#6B6E8F', 100);
+    this.text(`第 ${a.recordPage + 1} 页`, 20, 637, 11, '#6B6E8F', 100);
     this.button('上一页', 20, 650, 100, 38, () => a.pageRecords(-1), a.recordPage > 0, true);
     this.button('下一页', 137, 650, 100, 38, () => a.pageRecords(1), !!a.recordData.hasNext, true);
     this.button('返回', 255, 650, 100, 38, () => a.backRecords(), true, true);
@@ -525,7 +542,7 @@ class Renderer {
     this.card(20, 165, 335, 170);
     this.text('本局得分', 38, 195, 11, '#6B6E8F', 120);
     this.text(`${result.score || 0}`, 38, 255, 48, '#6254D9', 250, 700);
-    this.text(`${result.found || 0} 次发现`, 38, 286, 13, '#526258', 120);
+    this.text(`${result.found || 0} 次发现`, 38, 286, 13, '#39365F', 120);
     this.text(`最高连击 ${result.maxCombo || 0}`, 190, 286, 12, '#6B6E8F', 140);
     const rows = [
       ['挑战日期', row.date || '未知'],
@@ -550,44 +567,44 @@ class Renderer {
     this.text('成长中心', 20, 101, 25, '#292653', 335, 700);
     this.text('每一局都能积累经验与积分', 20, 124, 11, '#6B6E8F', 335);
     this.card(20, 146, 335, 112);
-    this.rounded(36, 166, 62, 62, 18, '#E7F0E9');
+    this.rounded(36, 166, 62, 62, 20, '#F0EEFF');
     this.text(`Lv.${p.level}`, 67, 203, 17, '#6254D9', 55, 700, 'center');
     this.text(`等级 ${p.level}`, 115, 180, 15, '#302D5B', 180, 700);
     this.text(`${p.xp} / ${p.xpNeeded} EXP`, 115, 201, 11, '#6B6E8F', 180);
     this.rounded(115, 214, 214, 9, 5, '#E4E5F3');
-    this.rounded(115, 214, 214 * Math.min(1, p.xp / p.xpNeeded), 9, 5, '#21AFA5');
+    this.rounded(115, 214, 214 * Math.min(1, p.xp / p.xpNeeded), 9, 5, '#6254D9');
     this.text(`${p.points} 积分`, 329, 180, 13, '#E58B45', 75, 700, 'right');
-    this.text(`累计完成 ${p.rounds} 局 · 最高连击 ${p.bestCombo}`, 36, 244, 10, '#6B6E8F', 295);
-    this.text(p.currentTitle ? `当前称号：${p.currentTitle.name}` : '称号尚未解锁 · 完成成就可获得专属身份', 36, 257, 9, '#6254D9', 295, 600);
+    this.text(`累计完成 ${p.rounds} 局 · 最高连击 ${p.bestCombo}`, 36, 244, 11, '#6B6E8F', 295);
+    this.text(p.currentTitle ? `当前称号：${p.currentTitle.name}` : '称号尚未解锁 · 完成成就可获得专属身份', 36, 257, 11, '#6254D9', 295, 600);
 
     this.text('闯关章节',20,280,15,'#302D5B',180,700);
     for(let ch=0;ch<3;ch++){
       const x=20+ch*114,stars=(p.levelBestStars||[]).slice(ch*15,(ch+1)*15).reduce((n,v)=>n+v,0);
-      this.rounded(x,290,105,34,9,'#FFFFFF','#E2E5F4');
+      this.rounded(x,290,105,34,11,'#FFFFFF','#E2E5F4');
       this.text(`第 ${ch+1} 章`,x+9,312,11,'#39365F',48,600);
-      this.text(`${stars}/45 星`,x+96,312,10,'#E58B45',55,600,'right');
+      this.text(`${stars}/45 星`,x+96,312, 11,'#E58B45',55,600,'right');
     }
-    this.text(`已推进至第 ${Math.min(45,(p.levelUnlocked||0)+1)} / 45 关`,20,337,10,'#6B6E8F',335);
+    this.text(`已推进至第 ${Math.min(45,(p.levelUnlocked||0)+1)} / 45 关`,20,337, 11,'#6B6E8F',335);
     this.text('每日任务',20,365,15,'#302D5B',180,700);
     this.button('签到 / 周任务',230,345,125,29,()=>a.openRetention(),true,true);
     p.tasks.forEach((task,i)=>{
       const y=376+i*52;
       this.card(20,y,335,46,'#FFFFFF');
       this.text(task.title,34,y+19,12,'#39365F',210,600);
-      this.text(`${task.value}/${task.target}`,34,y+36,10,'#6B6E8F',80);
-      this.text(task.complete?'已领取':`+${task.reward}`,337,y+28,11,task.complete?'#21AFA5':'#E58B45',65,700,'right');
+      this.text(`${task.value}/${task.target}`,34,y+36, 11,'#6B6E8F',80);
+      this.text(task.complete?'已领取':`+${task.reward}`,337,y+28,11,task.complete?'#6254D9':'#E58B45',65,700,'right');
     });
     this.text('成就',20,548,15,'#302D5B',180,700);
     const visible=p.achievements.slice(0,4);
     visible.forEach((item,i)=>{
       const col=i%2,row=Math.floor(i/2),x=20+col*171,y=558+row*45;
-      this.rounded(x,y,164,39,10,item.unlocked?'#EAF3EC':'#F5F7F4');
-      this.text(item.unlocked?'已解锁':`${item.value}/${item.target}`,x+8,y+14,9,item.unlocked?'#6254D9':'#6B6E8F',55,600);
+      this.rounded(x,y,164,39,10,item.unlocked?'#F0EEFF':'#F5F7F4');
+      this.text(item.unlocked?'已解锁':`${item.value}/${item.target}`,x+8,y+14, 11,item.unlocked?'#6254D9':'#6B6E8F',55,600);
       this.text(item.title,x+8,y+30,11,'#39365F',145,600);
     });
-    this.text(`已解锁 ${p.unlocked.length}/${p.achievements.length} 项成就 · 已使用道具 ${p.itemsUsed||0} 次`,20,655,9,'#6B6E8F',335);
+    this.text(`已解锁 ${p.unlocked.length}/${p.achievements.length} 项成就 · 已使用道具 ${p.itemsUsed||0} 次`,20,655, 11,'#6B6E8F',335);
     const titleLabel = p.currentTitle ? `称号：${p.currentTitle.name}` : '尚未佩戴称号';
-    this.text(titleLabel, 20, 671, 10, '#6254D9', 335, 600);
+    this.text(titleLabel, 20, 671, 11, '#6254D9', 335, 600);
     this.button('成就图鉴', 20, 681, 66, 36, () => a.openAchievementGallery(), true, true);
     this.button('称号馆', 90, 681, 66, 36, () => a.openTitleGallery(), true, true);
     this.button('个人成绩', 160, 681, 66, 36, () => a.openRecords('progression'), true, true);
@@ -599,30 +616,30 @@ class Renderer {
   drawRetention(a) {
     const p=this.snap(a),c=p.checkin||{},w=p.weekly||{};
     this.text('每日签到 · 每周目标',20,101,24,'#292653',335,700);
-    this.text('签到与每日挑战分开计算，奖励按本地 UTC+8 日期结算',20,125,10,'#6B6E8F',335);
+    this.text('签到与每日挑战分开计算，奖励按本地 UTC+8 日期结算',20,125, 11,'#6B6E8F',335);
     this.card(20,145,335,132,'#F5F2FF');
     this.text('连续签到',36,172,13,'#6254D9',120,700);
     this.text(`${c.streak||0} 天`,36,220,31,'#302D5B',150,700);
-    this.text(`历史最佳 ${c.bestStreak||0} 天`,180,173,10,'#6B6E8F',150);
-    this.text('每日签到 +20 积分 / +10 EXP',180,195,10,'#6254D9',160);
+    this.text(`历史最佳 ${c.bestStreak||0} 天`,180,173, 11,'#6B6E8F',150);
+    this.text('每日签到 +20 积分 / +10 EXP',180,195, 11,'#6254D9',160);
     this.button(c.checked?'今日已签到':'立即签到',180,215,145,39,()=>a.checkIn(),!c.checked,true);
     this.text('连续签到里程碑',20,310,15,'#302D5B',180,700);
     [{d:3,r:30},{d:7,r:80},{d:14,r:150},{d:30,r:300}].forEach((m,i)=>{
       const x=20+i*85,done=(c.milestones||[]).includes(m.d);
-      this.rounded(x,322,79,54,10,done?'#EAF5EE':'#FFFFFF',done?'#CDE8D5':'#E4E5F2');
-      this.text(`${m.d} 天`,x+39,344,12,done?'#279B68':'#39365F',70,700,'center');
-      this.text(done?'已领取':`+${m.r}`,x+39,363,10,done?'#279B68':'#E58B45',70,600,'center');
+      this.rounded(x,322,79,54,10,done?'#F0EEFF':'#FFFFFF',done?'#E0DCFA':'#E4E5F2');
+      this.text(`${m.d} 天`,x+39,344,12,done?'#6254D9':'#39365F',70,700,'center');
+      this.text(done?'已领取':`+${m.r}`,x+39,363, 11,done?'#6254D9':'#E58B45',70,600,'center');
     });
     this.text('本周任务',20,405,15,'#302D5B',180,700);
-    this.text(`周周期起始 ${w.key||''}`,355,405,9,'#6B6E8F',160,400,'right');
+    this.text(`周周期起始 ${w.key||''}`,355,405, 11,'#6B6E8F',160,400,'right');
     (w.tasks||[]).forEach((t,i)=>{
       const y=417+i*70;this.card(20,y,335,62);
       this.text(t.title,33,y+21,11,'#39365F',215,600);
-      this.text(`${t.value}/${t.target} · 奖励 ${t.reward} 积分`,33,y+43,10,'#6B6E8F',210);
+      this.text(`${t.value}/${t.target} · 奖励 ${t.reward} 积分`,33,y+43, 11,'#6B6E8F',210);
       this.rounded(33,y+51,190,5,3,'#E8E7F2');this.rounded(33,y+51,190*(t.value/t.target),5,3,'#8171E8');
       this.button(t.claimed?'已领取':t.complete?'领取奖励':`+${t.reward}`,245,y+15,94,35,()=>a.claimWeekly(t.id),t.complete&&!t.claimed,true);
     });
-    this.text('周任务每周一 00:00（UTC+8）刷新；未领取奖励不会结转。',20,641,9,'#6B6E8F',335);
+    this.text('周任务每周一 00:00（UTC+8）刷新；未领取奖励不会结转。',20,641, 11,'#6B6E8F',335);
     this.button('返回成长中心',20,665,155,42,()=>{a.screen='progression';a.draw()},true,true);
     this.button('返回首页',190,665,165,42,()=>{a.screen='menu';a.draw()},true,true);
   }
@@ -646,7 +663,7 @@ class Renderer {
       if (item.type === 'levels') return 'levels';
       if (item.type === 'daily' || item.type === 'streak') return 'daily';
       if (item.type === 'mode') return 'mode';
-      if (item.type === 'score') return 'score';
+      if (item.type === 'score' || item.type === 'found') return 'score';
       return 'collect';
     };
     const all = p.achievements.filter(item => category === 'all' || categoryOf(item) === category);
@@ -656,35 +673,35 @@ class Renderer {
     const page = Math.max(0, Math.min(pages - 1, a.achievementPage || 0));
     this.text('成就图鉴', 20, 91, 24, '#292653', 230, 700);
     this.text(`${p.unlocked.length}/${p.achievements.length} 已解锁`, 355, 91, 11, '#6659C9', 130, 700, 'right');
-    this.rounded(20, 105, 335, 42, 13, '#FFFFFF', '#E4E2F8');
+    this.rounded(20, 105, 335, 42, 11, '#FFFFFF', '#E4E2F8');
     this.text(`当前分类 ${unlocked}/${all.length} 项完成`, 34, 131, 11, '#6254D9', 190, 700);
-    this.text(`当前积分 ${p.points}`, 341, 131, 10, '#E58B45', 125, 600, 'right');
+    this.text(`当前积分 ${p.points}`, 341, 131, 11, '#E58B45', 125, 600, 'right');
     categories.forEach((item, i) => {
       const col = i % 4, row = Math.floor(i / 4);
       const x = 20 + col * 85, y = 154 + row * 40;
       const active = category === item.id;
       this.rounded(x, y + 6, 79, 27, 9, active ? '#6254D9' : '#FFFFFF', active ? '#6254D9' : '#E2E2F2');
-      this.text(item.label, x + 39.5, y + 24, 9, active ? '#FFFFFF' : '#65658B', 69, 700, 'center');
+      this.text(item.label, x + 39.5, y + 24, 11, active ? '#FFFFFF' : '#65658B', 69, 700, 'center');
       this.buttons.push({x, y, w:79, h:40, action:() => { a.achievementCategory=item.id; a.achievementPage=0; a.draw(); }});
     });
     const visible = all.slice(page * pageSize, page * pageSize + pageSize);
     visible.forEach((item, i) => {
       const y = 242 + i * 79;
       const done = item.unlocked;
-      this.rounded(20, y, 335, 70, 13, done ? '#F0F8F3' : '#FFFFFF', done ? '#CFE8D8' : '#E4E5F2');
-      this.rounded(31, y + 13, 42, 42, 12, done ? '#D9F0E2' : '#F0EEFA');
-      this.text(done ? '✓' : '◇', 52, y + 40, 21, done ? '#279B68' : '#827AB7', 30, 700, 'center');
+      this.rounded(20, y, 335, 70, 13, done ? '#F5F2FF' : '#FFFFFF', done ? '#E0DCFA' : '#E4E5F2');
+      this.rounded(31, y + 13, 42, 42, 12, done ? '#E5E2FF' : '#F0EEFA');
+      this.text(done ? '✓' : '◇', 52, y + 40, 21, done ? '#6254D9' : '#827AB7', 30, 700, 'center');
       const rarity = ProgressionRarity(item.rarity);
       this.text(item.title, 84, y + 21, 12, '#302D5B', 190, 700);
-      this.text(`${rarity.label} · ${item.desc}`, 84, y + 39, 9, rarity.color, 245, 500);
-      this.text(done ? '已解锁' : `${item.value}/${item.target}`, 341, y + 21, 10, done ? '#279B68' : '#6254D9', 90, 700, 'right');
-      this.text(`奖励 +${item.reward} 积分`, 341, y + 51, 9, '#E58B45', 110, 600, 'right');
+      this.text(`${rarity.label} · ${item.desc}`, 84, y + 39, 11, rarity.color, 245, 500);
+      this.text(done ? '已解锁' : `${item.value}/${item.target}`, 341, y + 21, 11, done ? '#6254D9' : '#6254D9', 90, 700, 'right');
+      this.text(`奖励 +${item.reward} 积分`, 341, y + 51, 11, '#E58B45', 110, 600, 'right');
       const barX=84, barY=y+51, barW=165;
       this.rounded(barX, barY-7, barW, 5, 3, '#E8E7F2');
-      this.rounded(barX, barY-7, barW * (done ? 1 : Math.min(1, item.value / item.target)), 5, 3, done ? '#35B67A' : '#8171E8');
+      this.rounded(barX, barY-7, barW * (done ? 1 : Math.min(1, item.value / item.target)), 5, 3, done ? '#8171E8' : '#8171E8');
     });
     if (!visible.length) this.text('该分类暂无成就', 187, 390, 13, '#6B6E8F', 250, 600, 'center');
-    this.text(`第 ${page + 1}/${pages} 页 · ${all.length} 项成就`, 187, 641, 10, '#6B6E8F', 200, 500, 'center');
+    this.text(`第 ${page + 1}/${pages} 页 · ${all.length} 项成就`, 187, 641, 11, '#6B6E8F', 200, 500, 'center');
     this.button('上一页', 20, 655, 96, 39, () => { a.achievementPage=Math.max(0,page-1); a.draw(); }, page > 0, true);
     this.button('返回成长中心', 126, 655, 123, 39, () => a.closeAchievementGallery(), true, true);
     this.button('下一页', 259, 655, 96, 39, () => { a.achievementPage=Math.min(pages-1,page+1); a.draw(); }, page < pages-1, true);
@@ -697,9 +714,9 @@ class Renderer {
     this.text('称号馆', 20, 101, 25, '#292653', 335, 700);
     this.text(`已获得 ${unlocked.length}/${titles.length} 个称号`, 20, 126, 11, '#6B6E8F', 335);
     this.card(20, 145, 335, 62, '#F3F0FF');
-    this.text('当前佩戴', 34, 169, 10, '#6B6E8F', 90);
+    this.text('当前佩戴', 34, 169, 11, '#6B6E8F', 90);
     this.text(p.currentTitle ? p.currentTitle.name : '暂无称号', 34, 192, 17, '#6254D9', 230, 700);
-    this.text(p.currentTitle ? ProgressionRarity(p.currentTitle.rarity).label : '完成成就解锁专属称号', 337, 187, 10, '#6B6E8F', 105, 500, 'right');
+    this.text(p.currentTitle ? ProgressionRarity(p.currentTitle.rarity).label : '完成成就解锁专属称号', 337, 187, 11, '#6B6E8F', 105, 500, 'right');
     titles.forEach((item, i) => {
       const y = 220 + i * 57;
       const rarity = ProgressionRarity(item.rarity);
@@ -707,11 +724,11 @@ class Renderer {
       this.rounded(20, y, 335, 49, 11, item.unlocked ? rarity.bg : '#F5F6FA', item.unlocked ? rarity.color : '#E4E5F2');
       this.text(item.unlocked ? '★' : '◇', 36, y + 30, 18, item.unlocked ? rarity.color : '#A5A8B8', 24, 700, 'center');
       this.text(item.name, 58, y + 21, 12, item.unlocked ? '#302D5B' : '#9296A7', 155, 700);
-      this.text(`${rarity.label} · ${item.desc}`, 58, y + 37, 9, '#6B6E8F', 190);
+      this.text(`${rarity.label} · ${item.desc}`, 58, y + 37, 11, '#6B6E8F', 190);
       if (item.unlocked) {
         this.button(active ? '已佩戴' : '佩戴', 269, y + 9, 72, 31, () => a.equipTitle(active ? '' : item.id), !active, true);
       } else {
-        this.text('未解锁', 337, y + 29, 10, '#A0A4B5', 72, 600, 'right');
+        this.text('未解锁', 337, y + 29, 11, '#A0A4B5', 72, 600, 'right');
       }
     });
     this.button('取消佩戴', 20, 690, 145, 38, () => a.equipTitle(''), !!p.currentTitle, true);
@@ -724,12 +741,12 @@ class Renderer {
     this.text(`可用积分：${p.points}`,20,126,12,'#E58B45',335,600);
     this.text('消耗品',20,166,16,'#302D5B',180,700);
     const items=[['hint','提示道具','标记当前目标',30],['freeze','时间冻结','限时模式延长 5 秒',45],['shield','错误保护','抵消下一次错误',40]];
-    items.forEach((it,i)=>{const y=180+i*82;this.card(20,y,335,70);this.text(it[1],34,y+25,14,'#39365F',170,700);this.text(`${it[2]} · 库存 ${p.inventory[it[0]]||0}`,34,y+47,10,'#6B6E8F',210);this.button(`兑换 ${it[3]}`,247,y+14,92,42,()=>a.buyShop(it[0]),true,true)});
+    items.forEach((it,i)=>{const y=180+i*82;this.card(20,y,335,70);this.text(it[1],34,y+25,14,'#39365F',170,700);this.text(`${it[2]} · 库存 ${p.inventory[it[0]]||0}`,34,y+47, 11,'#6B6E8F',210);this.button(`兑换 ${it[3]}`,247,y+14,92,42,()=>a.buyShop(it[0]),true,true)});
     this.text('棋盘主题',20,449,16,'#302D5B',180,700);
-    const themes=[['mint','极光','免费','#D8F7F1','#2AAE9C'],['sand','熔岩','120 积分','#FFE0D1','#F07855'],['sky','星云','120 积分','#E3DEFF','#7664E8']];
-    themes.forEach((it,i)=>{const x=20+i*114,owned=p.themes.includes(it[0]);this.rounded(x,466,105,82,12,it[3]);this.rounded(x+7,473,91,5,3,it[4]);this.text(it[1],x+52,492,13,it[4],90,700,'center');this.text(owned?(p.theme===it[0]?'使用中':'已拥有'):it[2],x+52,514,10,'#656A8D',90,600,'center');this.button(owned?(p.theme===it[0]?'已装备':'装备'):it[2],x,558,105,35,()=>owned?a.equipTheme(it[0]):a.buyShop(it[0]),owned||p.points>=120,true)});
-    this.text('道具仅影响本机单局体验；使用过道具的成绩会标记为辅助成绩，不进入共享排行榜。',20,623,10,'#6B6E8F',335);
-    if(a.message)this.text(a.message,187.5,652,11,'#21AFA5',335,500,'center');
+    const themes=[['mint','极光','免费','#DDF5FA','#26AFC8'],['sand','熔岩','120 积分','#FFE0D1','#F07855'],['sky','星云','120 积分','#E3DEFF','#7664E8']];
+    themes.forEach((it,i)=>{const x=20+i*114,owned=p.themes.includes(it[0]);this.rounded(x,466,105,82,12,it[3]);this.rounded(x+7,473,91,5,3,it[4]);this.text(it[1],x+52,492,13,it[4],90,700,'center');this.text(owned?(p.theme===it[0]?'使用中':'已拥有'):it[2],x+52,514, 11,'#656A8D',90,600,'center');this.button(owned?(p.theme===it[0]?'已装备':'装备'):it[2],x,558,105,35,()=>owned?a.equipTheme(it[0]):a.buyShop(it[0]),owned||p.points>=120,true)});
+    this.text('道具仅影响本机单局体验；使用过道具的成绩会标记为辅助成绩，不进入共享排行榜。',20,623, 11,'#6B6E8F',335);
+    if(a.message)this.text(a.message,187.5,652,11,'#6254D9',335,500,'center');
     this.button('返回',255,674,100,40,()=>{a.screen=a.returnScreen;a.message='';a.draw()},true,true);
   }
 
@@ -750,7 +767,7 @@ class Renderer {
     this.text('玩家', 91, 256, 11, '#6B6E8F', 150, 600);
     this.text('成绩', 318, 256, 11, '#6B6E8F', 55, 600, 'right');
     if (a.rankState === 'loading') {
-      this.text('正在读取成绩…', 187.5, 393, 15, '#7B8980', 280, 500, 'center');
+      this.text('正在读取成绩…', 187.5, 393, 15, '#6B6E8F', 280, 500, 'center');
     } else if (a.rankState === 'error') {
       this.text('读取失败', 187.5, 355, 19, '#A45E48', 280, 700, 'center');
       this.text(a.rankError || '请稍后重试', 187.5, 382, 11, '#6B6E8F', 280, 400, 'center');
@@ -758,19 +775,24 @@ class Renderer {
     } else {
       const rows = a.rankData.rows || [];
       if (!rows.length) {
-        this.text('还没有挑战记录', 187.5, 386, 16, '#66766C', 260, 600, 'center');
-        this.text('完成一局游戏，成为这里的第一位玩家。', 187.5, 411, 10, '#9AA49D', 290, 400, 'center');
+        // Empty state: mini board graphic (one odd tile) + copy.
+        const tileColors = ['#7C6CF0','#7C6CF0','#7C6CF0','#7C6CF0','#7C6CF0','#F24E8C','#7C6CF0','#7C6CF0','#7C6CF0'];
+        tileColors.forEach((color, i) => {
+          this.rounded(147 + (i % 3) * 30, 300 + Math.floor(i / 3) * 30, 24, 24, 11, color);
+        });
+        this.text('还没有挑战记录', 187.5, 430, 16, '#6B6E8F', 260, 600, 'center');
+        this.text('完成一局游戏，成为这里的第一位玩家。', 187.5, 454, 11, '#6B6E8F', 290, 400, 'center');
       }
       rows.slice(0, 5).forEach((row, i) => {
         const y = 271 + i * 54;
-        this.rounded(31, y, 313, 45, 11, i % 2 ? '#F7F9F6' : '#EFF4EF');
-        this.text(row.rank, 48, y + 28, 14, i < 3 ? '#6254D9' : '#78867D', 30, 700, 'center');
+        this.rounded(31, y, 313, 45, 11, i % 2 ? '#FAF9FF' : '#F0EEFF');
+        this.text(row.rank, 48, y + 28, 14, i < 3 ? '#6254D9' : '#6B6E8F', 30, 700, 'center');
         this.text(row.nickname, 91, y + 27, 13, '#39365F', 160, 600);
         this.text(`${row.score} 分`, 325, y + 27, 13, '#6254D9', 65, 700, 'right');
       });
       this.text(a.rankData.mine ? `我的最佳：${a.rankData.mine.score} 分` +
         (a.rankData.mine.rank ? ` · 排名 ${a.rankData.mine.rank}` : ' · 暂未进入前列')
-        : '我的成绩：暂无已提交记录', 38, 551, 11, '#78867D', 295);
+        : '我的成绩：暂无已提交记录', 38, 551, 11, '#6B6E8F', 295);
     }
     this.text(`第 ${a.rankPage + 1} 页 · ${a.board.enabled ? '最多展示前 20 名' : '本机历史记录'}`,
       20, 600, 10, '#6B6E8F', 335);
@@ -779,7 +801,7 @@ class Renderer {
     this.button('下一页', 255, 615, 100, 39, () => a.page(1), !a.busy && !!a.rankData.hasNext, true);
     this.button('返回', 20, 668, 160, 42, () => a.backBoard(), true, true);
     this.button('删除我的记录', 195, 668, 160, 42, () => a.deleteMine(), !a.busy, true);
-    if (a.message) this.text(a.message, 187.5, 730, 10, '#6B6E8F', 330, 400, 'center');
+    if (a.message) this.text(a.message, 187.5, 730, 11, '#6B6E8F', 330, 400, 'center');
   }
 
   touch(event) { this._snapCache = null; this._histCache = null;
