@@ -54,13 +54,17 @@ function createResult(engine, options = {}) {
       maxCombo: finiteNonNegative(engine.maxCombo),
       mistakes: finiteNonNegative(engine.mistakes),
       levelStars: Array.isArray(engine.levelStars)?engine.levelStars.slice():[],
-      levelReached: Number.isFinite(engine.levelIndex)?engine.levelIndex:0
+      levelReached: Number.isFinite(engine.levelIndex)?engine.levelIndex:0,
+      levelsCleared: finiteNonNegative(engine.levelsCleared)
     },
     status: {
       endReason,
       completed: endReason === END_REASONS.TIMEOUT || endReason === END_REASONS.COMPLETED,
       failed: endReason === END_REASONS.FAILED,
       assisted,
+      continued: engine.continued === true,
+      revived: engine.revived === true,
+      itemAssisted: engine.itemAssisted === true,
       practice,
       rankable: engineRankable && endReason !== END_REASONS.QUIT && !assisted && !practice
     },

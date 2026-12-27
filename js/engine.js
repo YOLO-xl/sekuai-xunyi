@@ -60,7 +60,7 @@ class Engine{
   this.startedAt=Number.isFinite(startedAt)?startedAt:Date.now();this.endedAt=null;this.endReason=null;this.duration=0;this.continueCount=0;
   this.rng=random(seed===undefined?(mode==='daily'?hash('daily:'+date):Math.random()*4294967296):seed);
   this.score=this.found=this.combo=this.maxCombo=this.mistakes=0;this.lives=3;this.roundIndex=0;this.previousLayoutType='';
-  this.assisted=this.itemAssisted=this.continued=this.failed=this.rankLocked=this.practice=this.a11yAssisted=false;this.running=true;
+  this.assisted=this.itemAssisted=this.continued=this.revived=this.failed=this.rankLocked=this.practice=this.a11yAssisted=false;this.levelsCleared=0;this.running=true;
   this.levelIndex=mode==='levels'?Math.max(0,Math.min(44,Math.floor(Number(levelStart)||0))):0;this.levelRoundCount=0;this.levelMistakes=0;this.levelLives=3;this.levelStars=Array(45).fill(0);this.totalStars=0;this.itemsUsed={hint:0,freeze:0,shield:0};this.effects={hint:-1,shield:false};this.freezeUntil=0;
   this.lastPenalty=null;
   this.deadline=now+(mode==='daily'?45000:mode==='speed'?15000:30000);this.clockNow=now;this.phase='find';this.previewUntil=0;this.previewColors=null;this.round(now);
@@ -167,7 +167,7 @@ class Engine{
    this.effects.hint=-1;this.roundIndex++;
    if(this.mode==='levels'){
     this.levelRoundCount++;
-    if(this.levelRoundCount>=3){const stars=starsForMistakes(this.levelMistakes);this.levelStars[this.levelIndex]=Math.max(this.levelStars[this.levelIndex]||0,stars);this.totalStars=this.levelStars.reduce((n,v)=>n+v,0);this.levelIndex++;this.levelRoundCount=0;this.levelMistakes=0;this.levelLives=3;this.lives=3;}
+    if(this.levelRoundCount>=3){this.levelsCleared++;const stars=starsForMistakes(this.levelMistakes);this.levelStars[this.levelIndex]=Math.max(this.levelStars[this.levelIndex]||0,stars);this.totalStars=this.levelStars.reduce((n,v)=>n+v,0);this.levelIndex++;this.levelRoundCount=0;this.levelMistakes=0;this.levelLives=3;this.lives=3;}
     if(this.levelIndex>=45)this.finish(END_REASONS.COMPLETED,wallNow);else this.round();
    }else this.round(now);return true;
   }
@@ -185,6 +185,11 @@ class Engine{
   return false;
  }
  canContinue(){return this.mode==='levels'&&this.failed&&!this.running&&!this.continued&&!this.rankLocked&&this.levelIndex<45}
+ // Timed revive (classic/daily, ad-earned): +10s once per round. The board
+ // is regenerated so the answer revealed at timeout is not a free tile.
+ // Revived rounds keep local best / points but never enter the cloud board.
+ canRevive(){return (this.mode==='classic'||this.mode==='daily')&&!this.running&&this.endReason===END_REASONS.TIMEOUT&&!this.revived&&!this.rankLocked}
+ revive(now){if(!this.canRevive())return false;this.assisted=this.revived=true;this.continueCount++;this.failed=false;this.endReason=null;this.endedAt=null;this.duration=0;this.running=true;this.deadline=now+10000;this.clockNow=now;this.lastPenalty=null;this.round(now);return true}
  continue(){if(!this.canContinue())return false;this.assisted=this.continued=true;this.continueCount++;this.failed=false;this.endReason=null;this.endedAt=null;this.duration=0;this.levelLives=1;this.lives=1;this.combo=0;this.running=true;return true}
  useItem(type,now=0){if(!this.running||!this.itemsUsed)return false;if(type==='freeze'&&this.mode!=='levels'&&now>=this.deadline)return false;if(this.mode==='levels'&&type==='freeze')return false;if(!['hint','freeze','shield'].includes(type)||this.itemsUsed[type]>=2)return false;this.itemAssisted=true;if(type==='hint'){this.effects.hint=this.targets[0];this.itemsUsed.hint++;return true;}if(type==='freeze'&&this.mode!=='levels'){this.deadline+=5000;this.freezeUntil=now+5000;this.itemsUsed.freeze++;return true;}if(type==='shield'){this.effects.shield=true;this.itemsUsed.shield++;return true;}return false}
  rankable(){return !this.assisted&&!this.itemAssisted&&!this.practice&&!this.a11yAssisted&&!this.running&&this.endReason!==END_REASONS.QUIT}

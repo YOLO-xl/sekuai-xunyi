@@ -7,10 +7,17 @@ function buildSharePayload(state) {
   const score = Math.max(0, Math.floor(Number(state && state.score) || 0));
   const found = Math.max(0, Math.floor(Number(state && state.found) || 0));
   const date = mode === 'daily' && validDate(String(state && state.date || '')) ? state.date : '';
-  const title = score > 0
-    ? `我在《色块寻异》${MODE_LABELS[mode]}找到 ${found} 块、得了 ${score} 分，你能超过我吗？`
-    : '《色块寻异》：在一堆色块里，找出不一样的那一块';
-  const payload = { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${date ? `&date=${date}` : ''}` };
+  // Levels scores are not comparable across progress points, so levels
+  // challenges travel and are judged on total stars instead.
+  const stars = mode === 'levels' ? Math.min(135, Math.max(0, Math.floor(Number(state && state.stars) || 0))) : 0;
+  const title = state && state.invite
+    ? `我发起《色块寻异》${MODE_LABELS[mode]}，来和我比谁找得更多`
+    : mode === 'levels' && stars > 0
+      ? `我在《色块寻异》闯关累计 ${stars} 星，你能超过我吗？`
+      : score > 0
+        ? `我在《色块寻异》${MODE_LABELS[mode]}找到 ${found} 块、得了 ${score} 分，你能超过我吗？`
+        : '《色块寻异》：在一堆色块里，找出不一样的那一块';
+  const payload = { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${stars ? `&stars=${stars}` : ''}${date ? `&date=${date}` : ''}` };
   if (state && typeof state.imageUrl === 'string' && state.imageUrl) payload.imageUrl = state.imageUrl;
   return payload;
 }
@@ -32,11 +39,20 @@ function parseChallenge(query, today) {
   const found = Math.min(200, Math.max(0, Math.floor(Number(query.found) || 0)));
   const date = validDate(String(query.date || '')) ? query.date : '';
   const expired = mode === 'daily' && !!date && !!today && date !== today;
-  return { mode, score, found, date, expired, label: MODE_LABELS[mode] };
+  const stars = Math.min(135, Math.max(0, Math.floor(Number(query.stars) || 0)));
+  return { mode, score, found, stars, date, expired, label: MODE_LABELS[mode] };
 }
 // Verdict line for the result screen when this round answers a friend's challenge.
-function challengeVerdict(challenge, mode, score) {
-  if (!challenge || challenge.expired || challenge.mode !== mode || !(challenge.score > 0)) return '';
+function challengeVerdict(challenge, mode, score, stars) {
+  if (!challenge || challenge.expired || challenge.mode !== mode) return '';
+  if (mode === 'levels') {
+    if (!(challenge.stars > 0)) return ''; // legacy score-only links: not comparable
+    const mine = Math.max(0, Math.floor(Number(stars) || 0));
+    if (mine > challenge.stars) return `你累计 ${mine} 星 vs 好友 ${challenge.stars} 星 · 你赢了！`;
+    if (mine === challenge.stars) return `你累计 ${mine} 星 vs 好友 ${challenge.stars} 星 · 打平`;
+    return `你累计 ${mine} 星 vs 好友 ${challenge.stars} 星 · 还差 ${challenge.stars - mine} 星`;
+  }
+  if (!(challenge.score > 0)) return '';
   if (score > challenge.score) return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 你赢了！`;
   if (score === challenge.score) return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 打平`;
   return `你 ${score} 分 vs 好友 ${challenge.score} 分 · 还差 ${challenge.score - score} 分`;

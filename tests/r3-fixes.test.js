@@ -42,11 +42,14 @@ function harness({ privacy } = {}) {
     assert(!calls.some(c => c[0] === 'cloud'), 'app_open not uploaded before agreement');
     await app.start('classic');
     assert.equal(app.screen, 'game');
+    assert.equal(app.token, null, 'first round is purely local, no prompt yet');
+    assert.equal(calls.filter(c => c[0] === 'requirePrivacy').length, 0, 'no privacy prompt in first round');
+    app.end(); app.home(); await app.start('classic');
     assert.equal(app.token, null, 'no cloud session after decline');
     assert(!calls.some(c => c[0] === 'cloud' && c[1] === 'session'));
     assert.equal(store.get('xy-privacy-v1'), 'declined');
     assert(app.message.includes('纯本地'));
-    // Second start does not re-prompt.
+    // Later starts do not re-prompt.
     const prompts = calls.filter(c => c[0] === 'requirePrivacy').length;
     app.home(); await app.start('classic');
     assert.equal(calls.filter(c => c[0] === 'requirePrivacy').length, prompts, 'decline not re-prompted at start');
@@ -54,6 +57,7 @@ function harness({ privacy } = {}) {
   // R3-01 agree: session + uploads flow; state persisted.
   {
     const { app, calls, store } = harness({ privacy: 'agree' });
+    store.set('xy-history-v1',[{id:'seed',mode:'classic',score:1,found:1,date:'2026-12-26',endedAt:1}]);
     await app.start('classic');
     assert.equal(app.screen, 'game', 'local round starts without waiting for cloud');
     await app.sessionPromise;
@@ -63,8 +67,9 @@ function harness({ privacy } = {}) {
   }
   // R3-01 no privacy APIs: behavior unchanged (cloud session directly).
   {
-    const { app } = harness();
+    const { app, store } = harness();
     assert.equal(app.privacyAgreed(), true);
+    store.set('xy-history-v1',[{id:'seed',mode:'classic',score:1,found:1,date:'2026-12-26',endedAt:1}]);
     await app.start('classic');
     await app.sessionPromise;
     assert.equal(app.token, 'tok');

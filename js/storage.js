@@ -57,7 +57,11 @@ class Storage {
   isEligible(row) {
     if (!row) return false;
     if (row.schemaVersion === SCHEMA_VERSION && row.status) {
-      return row.status.rankable === true && row.status.assisted !== true;
+      if (row.status.practice === true || row.status.itemAssisted === true) return false;
+      // Local best/board: ad-continued/revived rounds count here; the
+      // cloud board is gated separately by status.rankable + server state.
+      return row.status.rankable === true
+        || (row.status.assisted === true && (row.status.continued === true || row.status.revived === true));
     }
     return row.rankable !== false && row.assisted !== true;
   }

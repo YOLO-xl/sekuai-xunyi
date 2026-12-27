@@ -113,17 +113,19 @@ test('target direction randomizes brighter and darker', () => {
   assert.deepEqual([...dirs].sort(), [-1, 1], 'both directions occur');
 });
 
-test('practice and zero-find rounds earn no points/xp/tasks; streak still counts', () => {
+test('daily practice earns half points + task progress, no xp/rounds; zero-find earns nothing', () => {
   const store = new Map();
   const wx = { getStorageSync: k => store.get(k), setStorageSync: (k, v) => store.set(k, v) };
   const p = new Progression(wx);
   for (let i = 0; i < 5; i++) p.apply(record('practice' + i, 50, { mode: 'daily', practice: true, date: day() }));
   let s = p.snapshot();
-  assert.equal(s.points, 0); assert.equal(s.xp, 0); assert.equal(s.rounds, 0);
+  // 5 practice rounds x5 half-points + play3 task 30 + weekly_daily 120.
+  assert.equal(s.points, 175); assert.equal(s.rounds, 0, 'practice does not count rounds');
   assert.equal(s.dailyStreak, 1, 'streak counts for practice');
+  assert.equal(s.daily.plays, 5, 'practice counts toward daily tasks');
   for (let i = 0; i < 10; i++) p.apply(record('zero' + i, 0, { found: 0 }));
   s = p.snapshot();
-  assert.equal(s.points, 0, 'zero-find earns nothing'); assert.equal(s.level, 1);
+  assert.equal(s.points, 175, 'zero-find earns nothing'); assert.equal(s.level, 1);
   p.apply(record('real', 20));
   s = p.snapshot();
   assert.ok(s.points >= 10 && s.rounds === 1, 'real round earns');
@@ -156,6 +158,7 @@ test('privacy revocation clears agreed and app_open waits for confirmation', asy
 
 test('start is local-first; slow session binds late for submit', async () => {
   const h = harness({ slowSession: true });
+  h.store.set('xy-history-v1', [{ id: 'seed', mode: 'classic', score: 1, found: 1, date: '2026-12-26', endedAt: 1 }]);
   const started = h.app.start('classic');
   assert.equal(h.app.screen, 'game', 'in game before session returns');
   assert.equal(h.app.token, null);

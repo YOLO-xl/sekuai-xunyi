@@ -89,14 +89,15 @@ function createService(db,options={}){
  return db.runTransaction(async tx=>{
  const u=await get(tx,C.users,owner),s=await get(tx,C.sessions,event.token);
  if(!s||s.owner!==owner||s.epoch!==u.epoch||u.deleting||s.expires<now||s.used)fail('场次无效、过期或已提交');
- if(action==='continue'){if(s.mode!=='levels'||s.assisted)fail('无法续关或已使用');s.assisted=true;await set(tx,C.sessions,event.token,s);return {assisted:true}}
+ if(action==='continue'){if(s.assisted)fail('无法续关或已使用');s.assisted=true;await set(tx,C.sessions,event.token,s);return {assisted:true}}
  if(s.assisted||event.assisted!==false)fail('辅助场次不能排名');
  const nickname=name(event.nickname);const {score,found,maxCombo,mistakes}=event;
  if([score,found,maxCombo,mistakes].some(x=>!Number.isInteger(x)||x<0||x>10000))fail('成绩无效');
  let valid=maxCombo<=found&&(found===0||maxCombo>=1)&&found<=(now-s.started)/250+2&&mistakes<=(s.mode==='levels'?90:s.mode==='daily'?90:60);
  // Score scale (gameplay batch 1): per-tile base round(size^2/4) up to 9,
  // combo multiplier up to x4, so one found tile is worth at most 36.
- if(s.mode==='levels')valid=valid&&found<=180&&mistakes<=90&&score>=found&&score<=found*36;
+ // 189 = max reachable found over 45 levels (135 rounds incl. double-target rounds).
+ if(s.mode==='levels')valid=valid&&found<=189&&mistakes<=90&&score>=found&&score<=found*36;
  else valid=valid&&found<=(s.mode==='daily'?900:600)&&score>=found&&score<=found*36;
  if(!valid)fail('成绩未通过合理性检查');
  const part=partition(s.mode,s.date),id=hash(owner+':'+part),old=await get(tx,C.best,id);

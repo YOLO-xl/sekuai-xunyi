@@ -9,7 +9,7 @@ function record(id, mode='classic', maxCombo=1, score=10, completed=true, assist
   return { id, mode, date: '2026-11-10', result: { found: 6, maxCombo, score, mistakes: 0 }, status: { assisted, endReason: 'timeout', completed } };
 }
 let s = p.apply(record('r1'));
-assert.equal(s.rounds, 1); assert(s.points >= 30); assert.equal(s.level, 1);
+assert.equal(s.rounds, 1); assert(s.points >= 26, 'round points 5+found/5 plus first achievement'); assert.equal(s.level, 1);
 assert.equal(p.apply(record('r1')).rounds, 1, 'duplicate record must not grant twice');
 p.apply(record('r2', 'classic', 20));
 p.apply(record('r3', 'levels', 5, 10, true));

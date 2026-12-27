@@ -202,8 +202,8 @@ class Renderer {
     const history = { length: this.histLen(a) };
     const isNew = history.length === 0;
     if (a.challenge && a.message) {
-      this.text(a.message, 20, 74, 12, '#C14E91', 232, 700);
-      this.pill('一键挑战', 263, 56, 92, '#C14E91', '#FFFFFF');
+      this.text(a.message, 20, 74, 12, '#C14E91', 215, 700);
+      this.pill(a.challenge.expired ? '玩今天的同题' : '一键挑战', 243, 56, 112, '#C14E91', '#FFFFFF');
     }
     this.text('发现不同，点亮观察力', 20, 106, 27, '#292653', 335, 700);
     this.text('在一堆色块里，找出不一样的那一块', 20, 128, 12, '#777B9D', 335);
@@ -215,9 +215,16 @@ class Renderer {
     this.rounded(20, 176, 335, 78, 20, '#5144C8');
     this.roundedGradient(20, 176, 335, 78, 20, '#6C55DE', '#238FCB');
     this.pill('DAILY COLOR QUEST', 36, 186, 126, 'rgba(255,255,255,0.2)', '#FFFFFF');
-    const streak = (this.snap(a) || {}).dailyStreak || 0;
-    this.text(streak ? `连续每日挑战 ${streak} 天` : '每日同题 · 45 秒', 36, 232, 15, '#FFFFFF', 200, 700);
-    this.text('每天同一道题，和好友比眼力', 36, 248, 11, '#E7E8FF', 215);
+    const snapMenu = this.snap(a) || {};
+    const streak = snapMenu.streak || snapMenu.dailyStreak || 0;
+    const checkedIn = !!(snapMenu.checkin && snapMenu.checkin.checked);
+    this.text(streak ? `连续 ${streak} 天 · ${checkedIn ? '今日已签到' : '今日未签到'}` : '每日同题 · 45 秒', 36, 232, 15, '#FFFFFF', 215, 700);
+    this.text(checkedIn ? '每天同一道题，和好友比眼力' : '点击自动签到并开局，和好友比眼力', 36, 248, 11, '#E7E8FF', 230);
+    if (!checkedIn && this.ctx.beginPath && this.ctx.arc) {
+      const c = this.ctx; c.beginPath(); c.arc(340, 190, 7, 0, Math.PI * 2);
+      c.fillStyle = '#F24E8C'; c.fill(); c.beginPath(); c.arc(340, 190, 7, 0, Math.PI * 2);
+      c.strokeStyle = '#FFFFFF'; c.lineWidth = 2; c.stroke();
+    }
     const previews = [
       ['circle', '#FFB45E'], ['triangle', '#FFB45E'], ['hexagon', '#48E4D4'],
       ['diamond', '#48E4D4'], ['star', '#FFB45E'], ['roundedSquare', '#48E4D4']
@@ -233,7 +240,7 @@ class Renderer {
     this.text('经典挑战 · 30 秒限时', 187.5, 307, 11, 'rgba(255,255,255,0.9)', 300, 500, 'center');
     this.buttons.push({ x: 20, y: 262, w: 335, h: 54, action: () => a.start('classic') });
     this.buttons.push({ x: 20, y: 176, w: 335, h: 78, action: () => a.start('daily') });
-    if (a.challenge) this.buttons.push({ x: 263, y: 49, w: 92, h: 40, action: () => a.startChallenge() });
+    if (a.challenge) this.buttons.push({ x: 243, y: 49, w: 112, h: 40, action: () => a.startChallenge() });
     this.text('选择挑战模式', 20, 342, 15, '#302D5B', 200, 700);
     this.pill('更多玩法', 278, 320, 77, '#E5E2FF', '#6254C8');
     this.buttons.push({ x: 270, y: 312, w: 85, h: 40, action: () => a.openModes() });
@@ -301,7 +308,7 @@ class Renderer {
     this.card(20,528,335,72,'#F0EEFF');
     this.text('挑战目标',36,551,13,'#39365F',120,700);
     this.text('每种特殊玩法累计完成 10 局，可解锁专属成就与积分。',36,571, 11,'#777B9D',300);
-    this.text(`每日连续 ${(p.dailyStreak)||0} 天 · 历史最佳 ${(p.bestDailyStreak)||0} 天`,36,588, 11,'#6254D9',300,600);
+    this.text(`连续 ${(p.streak||p.dailyStreak)||0} 天 · 历史最佳 ${(p.bestStreak||p.bestDailyStreak)||0} 天`,36,588, 11,'#6254D9',300,600);
     this.button('返回首页',20,620,335,42,()=>a.backModes(),true,true);
   }
 
@@ -341,7 +348,7 @@ class Renderer {
     const boardTop = 260;
     const boardSize = 278;
     const theme=a.board&&a.board.storage&&a.board.storage.progression?this.snap(a).theme:'mint';
-    const frame=theme==='sand'?'#FFE3D1':theme==='sky'?'#D8F4FF':'#E3DEFF';
+    const frame=({sand:'#FFE3D1',sky:'#D8F4FF',peach:'#FFE0EC',grape:'#E9DEFF',ocean:'#D6F0FA',aurora:'#DDE8FF'})[theme]||'#E3DEFF';
     const cells=BoardLayout.calculate(e.size,e.layoutType||'classic',{x:20,y:boardTop,width:335,height:boardSize,gap:e.size>=6?6:8});
     const minX=Math.min(...cells.map(cell=>cell.x)),minY=Math.min(...cells.map(cell=>cell.y));
     const maxX=Math.max(...cells.map(cell=>cell.x+cell.w)),maxY=Math.max(...cells.map(cell=>cell.y+cell.h));
@@ -425,7 +432,11 @@ class Renderer {
     this.button(`提示 ${inv.hint||0}`,20,620,101,29,()=>a.useItem('hint'),!a.busy,true);
     this.button(`冻结 ${inv.freeze||0}`,137,620,101,29,()=>a.useItem('freeze'),!a.busy&&e.mode!=='levels',true);
     this.button(`保护 ${inv.shield||0}`,254,620,101,29,()=>a.useItem('shield'),!a.busy,true);
-    if (a.message) this.text(a.message, 187.5, 660, 11, '#77799D', 330, 400, 'center');
+    const noItems = !(inv.hint || inv.freeze || inv.shield);
+    const footerMsg = noItems && !(a.message || '').includes('签到')
+      ? `道具库存为 0 · 成长中心商店兑换${a.canReward && a.canReward('item') ? '或看广告免费领' : ''}`
+      : a.message;
+    if (footerMsg) this.text(footerMsg, 187.5, 660, 11, '#77799D', 330, 400, 'center');
     this.button('结束本轮', 20, 678, 335, 35, () => a.end(), !a.busy, true);
   }
 
@@ -434,6 +445,13 @@ class Renderer {
     this.pill(e.practice || e.assisted ? 'PRACTICE ROUND' : 'ROUND COMPLETE', 20, 72, 132);
     this.text(e.mode === 'levels' && e.levelIndex >= 45 ? '全部 45 关完成！' : '挑战结束', 20, 137, 28, '#292653', 335, 700);
     this.card(20, 163, 335, 154);
+    const snapResult = this.snap(a) || {};
+    if (snapResult.equippedFrame === 'frame_gold') this.rounded(20, 163, 335, 154, 20, null, '#F4C45E');
+    if (snapResult.equippedEffect === 'fx_aurora') this.roundedGradient(20, 163, 335, 10, 5, '#36BEDC', '#F24E8C');
+    if (snapResult.equippedEffect === 'fx_sparkle') {
+      [[52, 196], [150, 182], [238, 200], [320, 300], [60, 300]].forEach(([x, y]) =>
+        this.text('★', x, y, 13, '#F4C45E', 20, 700, 'center'));
+    }
     const grade = require('./share').eyeGrade(e.mode, e.found);
     this.rounded(282, 178, 56, 56, 16, grade.grade === 'S' ? '#FFF2D9' : '#F0EEFF', grade.grade === 'S' ? '#F4C45E' : '#DCD9FA');
     this.text(grade.grade, 310, 212, 26, grade.grade === 'S' ? '#C17B25' : '#6254D9', 48, 700, 'center');
@@ -448,33 +466,41 @@ class Renderer {
     if(e.mode==='levels')this.text(`累计星星 ${e.totalStars} / 135`,210,273,11,'#E58B45',130,600);
     this.text(`最高连击 ${e.maxCombo}`, 210, 251, 12, '#6B6E8F', 130);
     this.rounded(38, 274, 299, 1, 1, '#E4E5F3');
-    this.text(e.mode==='levels'?`最近关卡 ${e.levelIndex?e.levelStars[e.levelIndex-1]:0} 星 · 累计 ${e.totalStars}/135 星`:e.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':e.itemAssisted?'道具辅助局 · 不计排行榜':e.assisted ? '辅助练习不计入排行榜' : (a.newRecord ? `新纪录！超过此前最佳 ${a.bestBefore} 分` : `本机最佳 ${a.best()} 分`), 38, 299, 11, a.newRecord ? '#6254D9' : '#77799D', 300, a.newRecord ? 700 : 400);
-    if (e.canContinue() && a.canReward()) {
+    this.text(e.mode==='levels'?`最近关卡 ${e.levelIndex?e.levelStars[e.levelIndex-1]:0} 星 · 累计 ${e.totalStars}/135 星`:e.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':e.itemAssisted?'道具辅助局 · 不计排行榜':e.assisted ? '看广告续命/续关 · 计本机最佳，不进云榜' : (a.newRecord ? `新纪录！超过此前最佳 ${a.bestBefore} 分` : `本机最佳 ${a.best()} 分`), 38, 299, 11, a.newRecord ? '#6254D9' : '#77799D', 300, a.newRecord ? 700 : 400);
+    const canContinueAd = e.canContinue() && a.canReward && a.canReward('continue');
+    const canReviveAd = e.canRevive && e.canRevive() && a.canReward && a.canReward('revive');
+    const canDoubleAd = !canContinueAd && !canReviveAd && !a.doubled && a.roundPoints > 0
+      && a.canReward && a.canReward('double');
+    if (canContinueAd || canReviveAd) {
       this.card(20, 331, 335, 82, '#F8F4EC');
-      this.text('再给自己一次机会？', 36, 359, 14, '#75583A', 250, 700);
-      this.text('观看完整激励视频后恢复 1 次机会', 36, 382, 11, '#9B8060', 290);
-      this.button(a.config.adUnitId ? '观看视频续关' : '开发模拟续关', 230, 346, 109, 48,
-        () => a.continue(), !a.busy);
-    }
-    if (!(e.canContinue() && a.canReward())) {
-      // No continue card: fill the gap with a round summary instead of blank.
+      this.text(canReviveAd ? '差一点！再给你 10 秒？' : '再给自己一次机会？', 36, 359, 14, '#75583A', 250, 700);
+      this.text(canReviveAd
+        ? '看完整激励视频 +10 秒 · 计本机最佳与积分，不进云榜'
+        : '看完整激励视频恢复 1 次机会 · 积分星星照常计，不进云榜', 36, 382, 11, '#9B8060', 305);
+      this.button(canReviveAd ? '看广告 +10 秒' : '看广告续关', 205, 388, 134, 40,
+        () => (canReviveAd ? a.revive() : a.continue()), !a.busy);
+    } else {
+      // No ad offer: fill the gap with a round summary instead of blank.
       this.card(20, 331, 335, 82, '#F5F2FF');
       this.text('本局小结', 36, 357, 13, '#39365F', 120, 700);
       const modeLabel = ({classic:'经典挑战',levels:'闯关挑战',daily:'每日挑战',speed:'极速挑战',memory:'记忆挑战',chaos:'规则突变',shape:'形状寻异'})[e.mode] || '挑战';
       this.text(`${modeLabel} · 找到 ${e.found} 块 · 最高连击 ${e.maxCombo} · 眼力 ${grade.grade} 级`, 36, 380, 11, '#6B6E8F', 305);
-      this.text(e.mode==='levels' ? `累计星星 ${e.totalStars} / 135` : `本模式最佳 ${a.best()} 分${a.newRecord ? '（本局刷新）' : ''}`, 36, 400, 11, '#6254D9', 305, 600);
+      this.text(e.mode==='levels' ? `累计星星 ${e.totalStars} / 135` : `本模式最佳 ${a.best()} 分${a.newRecord ? '（本局刷新）' : ''}`, 36, 400, 11, '#6254D9', 190, 600);
+      if (canDoubleAd) this.button(`看广告积分翻倍 +${a.roundPoints}`, 196, 374, 143, 40,
+        () => a.doublePoints(), !a.busy, true);
+      else if (a.doubled) this.text('积分已翻倍', 332, 400, 11, '#C17B25', 110, 700, 'right');
     }
-    const verdict=require('./share').challengeVerdict(a.challenge,e.mode,e.score);
+    const verdict=require('./share').challengeVerdict(a.challenge,e.mode,e.score,e.totalStars);
     if(verdict)this.text(verdict,187.5,425,13,'#C14E91',335,700,'center');
-    this.button('再挑战一次', 20, 435, 160, 48, () => a.start(e.mode), !a.busy);
-    this.button('返回首页', 195, 435, 160, 48, () => a.home(), !a.busy, true);
+    this.button('再来一局', 20, 435, 215, 52, () => a.start(e.mode), !a.busy);
+    this.button('返回首页', 250, 435, 105, 52, () => a.home(), !a.busy, true);
     const needPrivacy = a.board.enabled && !a.token && e.rankable() && a.privacyAgreed && !a.privacyAgreed();
     this.button(e.practice?'每日练习局 · 不计排行榜':e.itemAssisted?'道具辅助局 · 不参与共享榜单':needPrivacy?'授权隐私后可提交排行榜':a.board.enabled ? '确认昵称并提交个人最佳' : '本机记录 · 未开启云端榜单',
       20, 500, 335, 47, () => a.submit(), !a.busy && ((!!a.token && e.rankable()) || needPrivacy), true);
     this.button('排行榜', 20, 561, 100, 47,
       () => a.openBoard(e.mode), !a.busy, true);
     this.button(verdict?'回挑战好友':'分享挑战好友', 130, 561, 125, 47,
-      () => a.share(), !a.busy);
+      () => a.share(), !a.busy, true);
     this.button('个人成绩', 265, 561, 90, 47,
       () => a.openRecords('result'), !a.busy, true);
     const earned = a.newAchievements || [];
@@ -484,6 +510,11 @@ class Renderer {
       this.text(`成就解锁 · ${rarity.label}`, 34, 632, 11, rarity.color, 120, 700);
       this.text(`${first.title}  +${first.reward} 积分${earned.length > 1 ? `  · 另解锁 ${earned.length - 1} 项` : ''}`, 34, 649, 11, '#39365F', 305, 700);
     } else { this.text(a.message, 187.5, 642, 11, '#77799D', 330, 400, 'center'); }
+    const streakNow = snapResult.streak || snapResult.dailyStreak || 0;
+    this.text(streakNow
+      ? `明日预告：新同题 45 秒 · 已连续 ${streakNow} 天，明天签到或打每日延续`
+      : '明日预告：新同题 45 秒 · 点每日卡签到，开始你的连续天数',
+      187.5, 686, 11, '#6254D9', 335, 600, 'center');
   }
 
   drawRecords(a) {
@@ -595,6 +626,7 @@ class Renderer {
     this.rounded(115, 214, 214 * Math.min(1, p.xp / p.xpNeeded), 9, 5, '#6254D9');
     this.text(`${p.points} 积分`, 329, 180, 13, '#E58B45', 75, 700, 'right');
     this.text(`累计完成 ${p.rounds} 局 · 最高连击 ${p.bestCombo}`, 36, 244, 11, '#6B6E8F', 295);
+    if (p.equippedFrame === 'frame_gold') this.rounded(30, 239, 230, 24, 11, null, '#F4C45E');
     this.text(p.currentTitle ? `当前称号：${p.currentTitle.name}` : '称号尚未解锁 · 完成成就可获得专属身份', 36, 257, 11, '#6254D9', 295, 600);
 
     this.text('闯关章节',20,280,15,'#302D5B',180,700);
@@ -635,31 +667,39 @@ class Renderer {
 
   drawRetention(a) {
     const p=this.snap(a),c=p.checkin||{},w=p.weekly||{};
+    const streak=p.streak||c.streak||0;
     this.text('每日签到 · 每周目标',20,101,24,'#292653',335,700);
-    this.text('签到与每日挑战分开计算，奖励按本地 UTC+8 日期结算',20,125, 11,'#6B6E8F',335);
-    this.card(20,145,335,132,'#F5F2FF');
-    this.text('连续签到',36,172,13,'#6254D9',120,700);
-    this.text(`${c.streak||0} 天`,36,220,31,'#302D5B',150,700);
-    this.text(`历史最佳 ${c.bestStreak||0} 天`,180,173, 11,'#6B6E8F',150);
+    this.text('签到与每日挑战共用一个连续天数，任一完成即延续',20,125, 11,'#6B6E8F',335);
+    this.card(20,145,335,140,'#F5F2FF');
+    this.text('连续天数',36,172,13,'#6254D9',120,700);
+    this.text(`${streak} 天`,36,220,31,'#302D5B',150,700);
+    this.text(`历史最佳 ${p.bestStreak||c.bestStreak||0} 天`,180,173, 11,'#6B6E8F',150);
     this.text('每日签到 +20 积分 / +10 EXP',180,195, 11,'#6254D9',160);
-    this.button(c.checked?'今日已签到':'立即签到',180,215,145,39,()=>a.checkIn(),!c.checked,true);
-    this.text('连续签到里程碑',20,310,15,'#302D5B',180,700);
+    this.button(c.checked?'今日已签到':'立即签到',180,208,145,39,()=>a.checkIn(),!c.checked,true);
+    if (p.canRepairStreak && a.canReward && a.canReward('repair')) {
+      this.text(`昨天断签了，连续 ${streak} 天可补回`,36,262,11,'#C14E91',190,600);
+      this.button('看广告补签',230,242,109,40,()=>a.repairStreak(),!a.busy,true);
+    } else {
+      this.text(c.checked?'今天已延续，明天见':'点首页每日卡也会自动签到',36,262,11,'#6B6E8F',260);
+    }
+    this.text('连续里程碑',20,312,15,'#302D5B',180,700);
     [{d:3,r:30},{d:7,r:80},{d:14,r:150},{d:30,r:300}].forEach((m,i)=>{
       const x=20+i*85,done=(c.milestones||[]).includes(m.d);
-      this.rounded(x,322,79,54,10,done?'#F0EEFF':'#FFFFFF',done?'#E0DCFA':'#E4E5F2');
-      this.text(`${m.d} 天`,x+39,344,12,done?'#6254D9':'#39365F',70,700,'center');
-      this.text(done?'已领取':`+${m.r}`,x+39,363, 11,done?'#6254D9':'#E58B45',70,600,'center');
+      this.rounded(x,322,79,50,10,done?'#F0EEFF':'#FFFFFF',done?'#E0DCFA':'#E4E5F2');
+      this.text(`${m.d} 天`,x+39,342,12,done?'#6254D9':'#39365F',70,700,'center');
+      this.text(done?'已领取':`+${m.r}`,x+39,360, 11,done?'#6254D9':'#E58B45',70,600,'center');
     });
-    this.text('本周任务',20,405,15,'#302D5B',180,700);
-    this.text(`周周期起始 ${w.key||''}`,355,405, 11,'#6B6E8F',160,400,'right');
+    this.text('本周任务（完成自动发放）',20,398,15,'#302D5B',220,700);
+    this.text(`周周期起始 ${w.key||''}`,355,398, 11,'#6B6E8F',160,400,'right');
     (w.tasks||[]).forEach((t,i)=>{
-      const y=417+i*70;this.card(20,y,335,62);
-      this.text(t.title,33,y+21,11,'#39365F',215,600);
-      this.text(`${t.value}/${t.target} · 奖励 ${t.reward} 积分`,33,y+43, 11,'#6B6E8F',210);
-      this.rounded(33,y+51,190,5,3,'#E8E7F2');this.rounded(33,y+51,190*(t.value/t.target),5,3,'#8171E8');
-      this.button(t.claimed?'已领取':t.complete?'领取奖励':`+${t.reward}`,245,y+15,94,35,()=>a.claimWeekly(t.id),t.complete&&!t.claimed,true);
+      const y=410+i*64;this.card(20,y,335,56);
+      this.text(t.title,33,y+20,11,'#39365F',215,600);
+      this.text(`${t.value}/${t.target} · 奖励 ${t.reward} 积分`,33,y+40, 11,'#6B6E8F',210);
+      this.rounded(33,y+47,190,5,3,'#E8E7F2');this.rounded(33,y+47,190*(t.value/t.target),5,3,'#8171E8');
+      this.text(t.claimed?'已自动发放':t.complete?'已自动发放':`+${t.reward}`,341,y+32,11,t.claimed?'#6254D9':'#E58B45',95,700,'right');
     });
-    this.text('周任务每周一 00:00（UTC+8）刷新；未领取奖励不会结转。',20,641, 11,'#6B6E8F',335);
+    this.text('周任务每周一 00:00（UTC+8）刷新，奖励完成即到账。',20,622, 11,'#6B6E8F',335);
+    if(a.message)this.text(a.message,187.5,646,11,'#6254D9',335,500,'center');
     this.button('返回成长中心',20,665,155,42,()=>{a.screen='progression';a.draw()},true,true);
     this.button('返回首页',190,665,165,42,()=>{a.screen='menu';a.draw()},true,true);
   }
@@ -757,16 +797,50 @@ class Renderer {
 
   drawShop(a) {
     const p=this.snap(a);
+    const shop=p.shop||{};
     this.text('道具商店',20,101,25,'#292653',335,700);
     this.text(`可用积分：${p.points}`,20,126,12,'#E58B45',335,600);
-    this.text('消耗品',20,166,16,'#302D5B',180,700);
-    const items=[['hint','提示道具','标记当前目标',30],['freeze','时间冻结','限时模式延长 5 秒',45],['shield','错误保护','抵消下一次错误',40]];
-    items.forEach((it,i)=>{const y=180+i*82;this.card(20,y,335,70);this.text(it[1],34,y+25,14,'#39365F',170,700);this.text(`${it[2]} · 库存 ${p.inventory[it[0]]||0}`,34,y+47, 11,'#6B6E8F',210);this.button(`兑换 ${it[3]}`,247,y+14,92,42,()=>a.buyShop(it[0]),true,true)});
-    this.text('棋盘主题',20,449,16,'#302D5B',180,700);
-    const themes=[['mint','极光','免费','#DDF5FA','#26AFC8'],['sand','熔岩','120 积分','#FFE0D1','#F07855'],['sky','星云','120 积分','#E3DEFF','#7664E8']];
-    themes.forEach((it,i)=>{const x=20+i*114,owned=p.themes.includes(it[0]);this.rounded(x,466,105,82,12,it[3]);this.rounded(x+7,473,91,5,3,it[4]);this.text(it[1],x+52,492,13,it[4],90,700,'center');this.text(owned?(p.theme===it[0]?'使用中':'已拥有'):it[2],x+52,514, 11,'#656A8D',90,600,'center');this.button(owned?(p.theme===it[0]?'已装备':'装备'):it[2],x,558,105,35,()=>owned?a.equipTheme(it[0]):a.buyShop(it[0]),owned||p.points>=120,true)});
-    this.text('道具仅影响本机单局体验；使用过道具的成绩会标记为辅助成绩，不进入共享排行榜。',20,623, 11,'#6B6E8F',335);
-    if(a.message)this.text(a.message,187.5,652,11,'#6254D9',335,500,'center');
+    this.text('消耗品',20,152,15,'#302D5B',180,700);
+    const items=[['hint','提示','标记目标'],['freeze','冻结','限时 +5 秒'],['shield','保护','抵消错误']];
+    const freeItem=a.canReward&&a.canReward('item');
+    items.forEach((it,i)=>{
+      const x=20+i*114,price=(shop[it[0]]||{}).price||0;
+      this.card(x,160,105,104);
+      this.text(it[1],x+52,182,14,'#39365F',90,700,'center');
+      this.text(it[2],x+52,200,11,'#6B6E8F',95,400,'center');
+      this.text(`库存 ${(p.inventory||{})[it[0]]||0}`,x+52,217,11,'#6254D9',90,600,'center');
+      this.button(`${price} 积分兑换`,x+6,224,93,34,()=>a.buyShop(it[0]),true,true);
+      if(freeItem)this.button('看广告免费领',x+6,262,93,34,()=>a.claimFreeItem(it[0]),!a.busy,true);
+    });
+    const themeY=freeItem?312:282;
+    this.text('棋盘主题',20,themeY,15,'#302D5B',180,700);
+    this.text('默认极光已拥有',355,themeY,11,'#6B6E8F',140,400,'right');
+    const themes=[['mint','极光','#DDF5FA','#26AFC8'],['sand','熔岩','#FFE0D1','#F07855'],['sky','星云','#E3DEFF','#7664E8'],
+      ['peach','蜜桃','#FFE0EC','#E85D9E'],['grape','葡萄','#E9DEFF','#8B5CF6'],['ocean','深海','#D6F0FA','#1D7FB8'],['aurora','极夜','#DDE8FF','#3D5AFE']];
+    themes.forEach((it,i)=>{
+      const x=20+(i%4)*86,y=themeY+12+Math.floor(i/4)*84,owned=(p.themes||[]).includes(it[0]);
+      const price=(shop[it[0]]||{}).price||0;
+      this.rounded(x,y,78,46,11,it[2]);this.rounded(x+6,y+6,66,5,3,it[3]);
+      this.text(it[1],x+39,y+30,12,it[3],70,700,'center');
+      this.button(owned?(p.theme===it[0]?'使用中':'装备'):`${price} 分`,x,y+50,78,32,
+        ()=>owned?a.equipTheme(it[0]):a.buyShop(it[0]),owned||p.points>=price,true);
+    });
+    const cosY=themeY+12+2*84+16;
+    this.text('展示消耗',20,cosY,15,'#302D5B',180,700);
+    const cosmetics=[['frame_gold','称号金框','称号描金边'],['fx_sparkle','结算星光','结算页星光'],['fx_aurora','结算极光','结算页极光带']];
+    cosmetics.forEach((it,i)=>{
+      const x=20+i*114,owned=(p.cosmetics||[]).includes(it[0]);
+      const price=(shop[it[0]]||{}).price||0;
+      const equipped=p.equippedFrame===it[0]||p.equippedEffect===it[0];
+      this.card(x,cosY+10,105,78);
+      this.text(it[1],x+52,cosY+32,12,'#39365F',95,700,'center');
+      this.text(it[2],x+52,cosY+49,11,'#6B6E8F',95,400,'center');
+      this.button(owned?(equipped?'已装备':'装备'):`${price} 分`,x+6,cosY+54,93,30,
+        ()=>owned?a.equipCosmetic(it[0]):a.buyShop(it[0]),owned||p.points>=price,true);
+    });
+    const noteY=cosY+104;
+    this.text('道具局不进共享排行榜；主题与展示只影响外观。',20,noteY, 11,'#6B6E8F',335);
+    if(a.message)this.text(a.message,187.5,noteY+24,11,'#6254D9',335,500,'center');
     this.button('返回',255,674,100,40,()=>{a.screen=a.returnScreen;a.message='';a.draw()},true,true);
   }
 

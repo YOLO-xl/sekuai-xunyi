@@ -2,7 +2,23 @@
 
 const KEY = 'xy-progression-v1';
 const BACKUP_KEY = 'xy-progression-backup';
-const SHOP = Object.freeze({hint:{title:'提示道具',price:30,kind:'item'},freeze:{title:'时间冻结',price:45,kind:'item'},shield:{title:'错误保护',price:40,kind:'item'},mint:{title:'薄荷棋盘',price:0,kind:'theme'},sand:{title:'暖沙棋盘',price:120,kind:'theme'},sky:{title:'晴空棋盘',price:120,kind:'theme'}});
+// Economy (gameplay batch 2): six purchasable board themes on a price
+// ladder plus display-only cosmetics, so points keep a sink past day 4.
+// mint stays the free default. Prices of already-owned themes never claw
+// back: ownership is by id, only the sticker price changed.
+const SHOP = Object.freeze({
+  hint:{title:'提示道具',price:30,kind:'item'},freeze:{title:'时间冻结',price:45,kind:'item'},shield:{title:'错误保护',price:40,kind:'item'},
+  mint:{title:'极光棋盘',price:0,kind:'theme'},
+  sand:{title:'熔岩棋盘',price:120,kind:'theme'},sky:{title:'星云棋盘',price:200,kind:'theme'},
+  peach:{title:'蜜桃棋盘',price:300,kind:'theme'},grape:{title:'葡萄棋盘',price:400,kind:'theme'},
+  ocean:{title:'深海棋盘',price:500,kind:'theme'},aurora:{title:'极夜棋盘',price:600,kind:'theme'},
+  frame_gold:{title:'称号金框',price:200,kind:'cosmetic',slot:'frame'},
+  fx_sparkle:{title:'结算星光',price:350,kind:'cosmetic',slot:'effect'},
+  fx_aurora:{title:'结算极光',price:500,kind:'cosmetic',slot:'effect'}
+});
+// Rewarded-ad budget: at most 5 rewarded completions per player per day
+// across every placement; free items at most 2/day, streak repair 2/month.
+const AD_DAILY_CAP = 5, AD_ITEM_DAILY_CAP = 2, AD_REPAIR_MONTHLY_CAP = 2;
 const TASKS = Object.freeze([
   { id: 'play3', title: '完成 3 局挑战', target: 3, reward: 30, field: 'plays' },
   { id: 'combo20', title: '单局最高连击达到 20', target: 20, reward: 40, field: 'combo' },
@@ -86,6 +102,25 @@ const WEEKLY_TASKS = Object.freeze([
   {id:'weekly_daily',title:'本周完成 3 次每日挑战',target:3,reward:120,field:'daily'}
 ]);
 function xpForLevel(level) { return 100 + Math.max(0, level - 1) * 25; }
+function shiftDay(date, delta) {
+  const t = new Date(`${date}T00:00:00+08:00`).getTime() + delta * 86400000;
+  return new Date(t + 28800000).toISOString().slice(0, 10);
+}
+// Round points (batch 2 economy): base 5 + found/5, speed capped at 8 so
+// 15s rounds stop being the best farm, levels pay 3 per cleared level,
+// daily practice pays a flat half (5). Zero-find rounds pay nothing.
+function roundPoints(record) {
+  if (!record || !record.result) return 0;
+  const found = Number(record.result.found) || 0;
+  if (!(found > 0)) return 0;
+  if (record.status && record.status.practice) return record.mode === 'daily' ? 5 : 0;
+  if (record.mode === 'levels') {
+    const cleared = Number(record.result.levelsCleared);
+    return 3 * (Number.isFinite(cleared) ? Math.max(0, Math.floor(cleared)) : 0);
+  }
+  const base = 5 + Math.floor(found / 5);
+  return record.mode === 'speed' ? Math.min(8, base) : base;
+}
 function progressValue(state, achievement) {
   if (achievement.type === 'rounds') return state.rounds;
   if (achievement.type === 'combo') return state.bestCombo;
@@ -94,7 +129,7 @@ function progressValue(state, achievement) {
   if (achievement.type === 'score') return state.bestScore;
   if (achievement.type === 'found') return state.bestFound || 0;
   if (achievement.type === 'mode') return state.modePlays && state.modePlays[achievement.mode] || 0;
-  if (achievement.type === 'streak') return state.bestDailyStreak || state.dailyStreak || 0;
+  if (achievement.type === 'streak') return state.bestStreak || state.bestDailyStreak || state.streak || 0;
   if (achievement.type === 'stars') return state.totalStars || 0;
   if (achievement.type === 'items') return state.itemsUsed || 0;
   return 0;
@@ -133,12 +168,114 @@ class Progression {
     s.unlocked = Array.isArray(s.unlocked) ? s.unlocked : []; s.equippedTitle = typeof s.equippedTitle === 'string' ? s.equippedTitle : ''; s.processed = Array.isArray(s.processed) ? s.processed : [];
     s.modePlays = s.modePlays && typeof s.modePlays === 'object' ? s.modePlays : {}; ['speed','memory','chaos','shape'].forEach(k=>s.modePlays[k]=Math.max(0,Number(s.modePlays[k])||0));
     s.dailyStreak=Math.max(0,Number(s.dailyStreak)||0); s.bestDailyStreak=Math.max(0,Number(s.bestDailyStreak)||0); s.lastDailyDate=typeof s.lastDailyDate==='string'?s.lastDailyDate:'';
+    // Unified streak (batch 2): check-in and daily challenge share one
+    // consecutive-days counter. Migration from the two legacy counters
+    // takes the max of each so nobody loses a streak they already had.
+    if (s.streak === undefined || s.streak === null) {
+      s.streak = Math.max(s.dailyStreak, s.checkin.streak);
+      s.bestStreak = Math.max(s.bestDailyStreak, s.checkin.bestStreak, s.streak);
+      s.lastStreakDate = [s.lastDailyDate, s.checkin.lastDate || ''].sort().pop() || '';
+    }
+    s.streak=Math.max(0,Number(s.streak)||0); s.bestStreak=Math.max(s.streak,Number(s.bestStreak)||0);
+    s.lastStreakDate=typeof s.lastStreakDate==='string'?s.lastStreakDate:'';
+    this.syncStreakMirrors(s);
+    s.cosmetics=Array.isArray(s.cosmetics)?s.cosmetics.filter(id=>SHOP[id]&&SHOP[id].kind==='cosmetic'):[];
+    s.equippedFrame=s.cosmetics.includes(s.equippedFrame)?s.equippedFrame:'';
+    s.equippedEffect=s.cosmetics.includes(s.equippedEffect)?s.equippedEffect:'';
+    const ad=s.adRewards&&typeof s.adRewards==='object'?s.adRewards:{};
+    s.adRewards={date:typeof ad.date==='string'?ad.date:'',count:Math.max(0,Number(ad.count)||0),
+      itemCount:Math.max(0,Number(ad.itemCount)||0),repairMonth:typeof ad.repairMonth==='string'?ad.repairMonth:'',
+      repairCount:Math.max(0,Number(ad.repairCount)||0)};
+    // Weekly rewards auto-grant (batch 2): completed-but-unclaimed tasks
+    // from older versions pay out on first read instead of expiring.
+    if (this.grantWeekly(s)) this.write(s);
     return s;
   }
   write(s) { try { this.wx.setStorageSync(KEY, s); return true; } catch (_) { return false; } }
   addXp(s, amount) { s.xp += amount; while (s.xp >= xpForLevel(s.level)) { s.xp -= xpForLevel(s.level); s.level += 1; s.points += 25; } }
+  // Legacy fields stay as mirrors of the unified streak for old readers.
+  syncStreakMirrors(s) {
+    s.dailyStreak = s.streak; s.bestDailyStreak = s.bestStreak; s.lastDailyDate = s.lastStreakDate;
+    s.checkin.streak = s.streak; s.checkin.bestStreak = s.bestStreak;
+  }
+  // One touch per day from either check-in or the daily challenge.
+  touchStreak(s, date) {
+    if (!date || s.lastStreakDate === date) return false;
+    s.streak = s.lastStreakDate === shiftDay(date, -1) ? s.streak + 1 : 1;
+    s.lastStreakDate = date;
+    s.bestStreak = Math.max(s.bestStreak, s.streak);
+    this.syncStreakMirrors(s);
+    return true;
+  }
+  // Repair is offered when exactly yesterday was missed and today has not
+  // been touched yet: rewinding lastStreakDate to yesterday lets today's
+  // check-in/daily continue the old streak instead of resetting it.
+  canRepairStreak(s, today) {
+    return s.streak > 0 && s.lastStreakDate === shiftDay(today, -2);
+  }
+  repairStreak() {
+    const s = this.read(), today = dayKey(this.now());
+    if (!this.canRepairStreak(s, today)) return { ok: false, reason: '当前没有可补签的连续天数' };
+    s.lastStreakDate = shiftDay(today, -1);
+    this.syncStreakMirrors(s);
+    if (!this.write(s)) return { ok: false, reason: '保存失败，请重试' };
+    return { ok: true, streak: s.streak, state: this.snapshot() };
+  }
+  grantWeekly(s) {
+    let granted = false;
+    WEEKLY_TASKS.forEach(task => {
+      if ((s.weekly[task.field] || 0) >= task.target && !s.weekly.claimed.includes(task.id)) {
+        s.weekly.claimed.push(task.id); s.points += task.reward; this.addXp(s, 20); granted = true;
+      }
+    });
+    return granted;
+  }
+  adStatus(s) {
+    const today = dayKey(this.now()), month = today.slice(0, 7), ad = s.adRewards;
+    const count = ad.date === today ? ad.count : 0;
+    const itemCount = ad.date === today ? ad.itemCount : 0;
+    const repairCount = ad.repairMonth === month ? ad.repairCount : 0;
+    return { count, left: Math.max(0, AD_DAILY_CAP - count),
+      itemLeft: Math.max(0, AD_ITEM_DAILY_CAP - itemCount),
+      repairLeft: Math.max(0, AD_REPAIR_MONTHLY_CAP - repairCount) };
+  }
+  canAdReward(kind) {
+    const st = this.adStatus(this.read());
+    if (st.left <= 0) return false;
+    if (kind === 'item') return st.itemLeft > 0;
+    if (kind === 'repair') return st.repairLeft > 0;
+    return true;
+  }
+  // Recorded only after a rewarded ad actually completed (isEnded).
+  recordAdReward(kind) {
+    const s = this.read(), today = dayKey(this.now()), month = today.slice(0, 7);
+    if (s.adRewards.date !== today) { s.adRewards.date = today; s.adRewards.count = 0; s.adRewards.itemCount = 0; }
+    if (s.adRewards.repairMonth !== month) { s.adRewards.repairMonth = month; s.adRewards.repairCount = 0; }
+    if (s.adRewards.count >= AD_DAILY_CAP) return false;
+    if (kind === 'item' && s.adRewards.itemCount >= AD_ITEM_DAILY_CAP) return false;
+    if (kind === 'repair' && s.adRewards.repairCount >= AD_REPAIR_MONTHLY_CAP) return false;
+    s.adRewards.count += 1;
+    if (kind === 'item') s.adRewards.itemCount += 1;
+    if (kind === 'repair') s.adRewards.repairCount += 1;
+    return this.write(s);
+  }
+  grantPoints(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!n) return false;
+    const s = this.read(); s.points += n;
+    return this.write(s) ? s.points : false;
+  }
+  grantItem(id) {
+    if (!['hint', 'freeze', 'shield'].includes(id)) return false;
+    const s = this.read(); s.inventory[id] = (s.inventory[id] || 0) + 1;
+    return this.write(s);
+  }
   apply(record) {
-    if (!record || !record.id || !record.result || !record.status || record.status.assisted || record.status.endReason === 'quit') return null;
+    if (!record || !record.id || !record.result || !record.status || record.status.endReason === 'quit') return null;
+    // Ad-earned continuations (levels continue / timed revive) earn normal
+    // points, XP, stars and achievements; only the cloud board excludes
+    // them. Any other assisted flag still earns nothing.
+    if (record.status.assisted && !(record.status.continued || record.status.revived)) return null;
     const s = this.read(); if (s.processed.includes(record.id)) return s;
     const result = record.result, mode = record.mode;
     // Anti-farm: practice rounds and zero-find rounds earn no points/XP/task
@@ -147,6 +284,9 @@ class Progression {
     const practice = record.status.practice === true;
     const zeroFind = !(Number(result.found) > 0);
     const earns = !practice && !zeroFind;
+    // Daily practice: half points (flat 5) and daily/weekly task progress,
+    // but no XP, achievements or round counters.
+    const practiceEarns = practice && !zeroFind && mode === 'daily';
     s.processed.push(record.id); s.processed = s.processed.slice(-200);
     if (earns) {
       s.rounds += 1; s.bestCombo = Math.max(s.bestCombo, Number(result.maxCombo) || 0);
@@ -158,14 +298,22 @@ class Progression {
     }
     if (mode === 'daily') {
       if (earns) s.dailyRounds += 1;
-      const today = record.date || dayKey(this.now());
-      if (s.lastDailyDate !== today) {
-        const previous = s.lastDailyDate ? new Date(`${s.lastDailyDate}T00:00:00+08:00`).getTime() : 0;
-        const current = new Date(`${today}T00:00:00+08:00`).getTime();
-        s.dailyStreak = previous && current - previous === 86400000 ? s.dailyStreak + 1 : 1;
-        s.lastDailyDate = today;
-        s.bestDailyStreak = Math.max(s.bestDailyStreak, s.dailyStreak);
-      }
+      this.touchStreak(s, record.date || dayKey(this.now()));
+    }
+    if (practiceEarns) {
+      s.points += roundPoints(record);
+      s.daily.plays += 1;
+      s.daily.combo = Math.max(s.daily.combo, Number(result.maxCombo) || 0);
+      s.weekly.plays += 1;
+      s.weekly.combo = Math.max(s.weekly.combo, Number(result.maxCombo) || 0);
+      s.weekly.daily += 1;
+      const taskProgress = { play3: s.daily.plays, combo20: s.daily.combo, levels2: s.daily.levels };
+      TASKS.forEach(task => {
+        if (taskProgress[task.id] >= task.target && !s.daily.claimed.includes(task.id)) {
+          s.daily.claimed.push(task.id); s.points += task.reward; this.addXp(s, 10);
+        }
+      });
+      this.grantWeekly(s);
     }
     if (earns) {
       if (['speed','memory','chaos','shape'].includes(mode)) s.modePlays[mode] = (s.modePlays[mode] || 0) + 1;
@@ -173,13 +321,14 @@ class Progression {
       s.weekly.plays+=1;s.weekly.combo=Math.max(s.weekly.combo,Number(result.maxCombo)||0);if(mode==='daily')s.weekly.daily+=1;
       if (mode === 'levels' && record.status.completed) daily.levels += 1;
       const baseXp = 10 + Math.min(20, Math.floor((Number(result.found) || 0) / 3));
-      this.addXp(s, baseXp); s.points += 10;
+      this.addXp(s, baseXp); s.points += roundPoints(record);
       const taskProgress = { play3: daily.plays, combo20: daily.combo, levels2: daily.levels };
       TASKS.forEach(task => {
         if (taskProgress[task.id] >= task.target && !daily.claimed.includes(task.id)) {
           daily.claimed.push(task.id); s.points += task.reward; this.addXp(s, 10);
         }
       });
+      this.grantWeekly(s);
       ACHIEVEMENTS.forEach(item => {
         if (!s.unlocked.includes(item.id) && progressValue(s, item) >= item.target) {
           s.unlocked.push(item.id); s.points += item.reward; this.addXp(s, 20);
@@ -190,10 +339,9 @@ class Progression {
   }
   checkIn() {
     const s=this.read(),today=dayKey(this.now());if(s.checkin.lastDate===today)return {ok:false,reason:'今日已签到',state:this.snapshot()};
-    const prev=s.checkin.lastDate?new Date(`${s.checkin.lastDate}T00:00:00+08:00`).getTime():0;const cur=new Date(`${today}T00:00:00+08:00`).getTime();
-    s.checkin.streak=prev&&cur-prev===86400000?s.checkin.streak+1:1;s.checkin.lastDate=today;s.checkin.bestStreak=Math.max(s.checkin.bestStreak,s.checkin.streak);
+    this.touchStreak(s,today);s.checkin.lastDate=today;
     const base=20;s.points+=base;this.addXp(s,10);const milestones=[{days:3,reward:30},{days:7,reward:80},{days:14,reward:150},{days:30,reward:300}];let bonus=0;
-    milestones.forEach(m=>{if(s.checkin.streak>=m.days&&!s.checkin.milestones.includes(m.days)){s.checkin.milestones.push(m.days);s.points+=m.reward;this.addXp(s,20);bonus+=m.reward;}});
+    milestones.forEach(m=>{if(s.streak>=m.days&&!s.checkin.milestones.includes(m.days)){s.checkin.milestones.push(m.days);s.points+=m.reward;this.addXp(s,20);bonus+=m.reward;}});
     if(!this.write(s))return {ok:false,reason:'保存失败，请重试'};return {ok:true,reward:base,bonus,state:this.snapshot()};
   }
   claimWeekly(id) {
@@ -201,8 +349,19 @@ class Progression {
     const value=s.weekly[task.field]||0;if(value<task.target)return {ok:false,reason:'任务尚未完成'};s.weekly.claimed.push(id);s.points+=task.reward;this.addXp(s,20);if(!this.write(s))return {ok:false,reason:'保存失败，请重试'};return {ok:true,state:this.snapshot()};
   }
   purchase(id) {
-    const item=SHOP[id];if(!item)return {ok:false,reason:'商品不存在'};const s=this.read();if(item.kind==='theme'&&s.themes.includes(id))return {ok:false,reason:'已拥有该主题'};if(s.points<item.price)return {ok:false,reason:'积分不足'};s.points-=item.price;if(item.kind==='item')s.inventory[id]=(s.inventory[id]||0)+1;else s.themes.push(id);if(!this.write(s))return {ok:false,reason:'保存失败，请重试'};return {ok:true,state:s};
+    const item=SHOP[id];if(!item)return {ok:false,reason:'商品不存在'};const s=this.read();
+    if(item.kind==='theme'&&s.themes.includes(id))return {ok:false,reason:'已拥有该主题'};
+    if(item.kind==='cosmetic'&&s.cosmetics.includes(id))return {ok:false,reason:'已拥有该展示'};
+    if(s.points<item.price)return {ok:false,reason:'积分不足'};
+    s.points-=item.price;
+    if(item.kind==='item')s.inventory[id]=(s.inventory[id]||0)+1;
+    else if(item.kind==='theme')s.themes.push(id);
+    else {s.cosmetics.push(id);if(item.slot==='frame')s.equippedFrame=id;else s.equippedEffect=id;}
+    if(!this.write(s))return {ok:false,reason:'保存失败，请重试'};return {ok:true,state:s};
   }
+  equipCosmetic(id){const s=this.read();const item=SHOP[id];if(!item||item.kind!=='cosmetic'||!s.cosmetics.includes(id))return false;
+    if(item.slot==='frame')s.equippedFrame=s.equippedFrame===id?'':id;else s.equippedEffect=s.equippedEffect===id?'':id;
+    return this.write(s);}
   equipTheme(id){const s=this.read();if(!s.themes.includes(id))return false;s.theme=id;return this.write(s);}
   equipTitle(id){const s=this.read();if(id && !TITLE_REWARDS.some(t=>t.id===id && s.unlocked.includes(t.achievementId)))return false;s.equippedTitle=id||'';return this.write(s);}
   consumeItem(id){if(!['hint','freeze','shield'].includes(id))return false;const s=this.read();if((s.inventory[id]||0)<1)return false;s.inventory[id]--;s.itemsUsed++;return this.write(s);}
@@ -210,7 +369,11 @@ class Progression {
   snapshot() {
     const s = this.read();
     const values = { play3: s.daily.plays, combo20: s.daily.combo, levels2: s.daily.levels };
-    return { ...s, checkin:{...s.checkin,checked:s.checkin.lastDate===dayKey(this.now())}, weekly:{...s.weekly,tasks:WEEKLY_TASKS.map(t=>({...t,value:Math.min(t.target,s.weekly[t.field]||0),complete:(s.weekly[t.field]||0)>=t.target,claimed:s.weekly.claimed.includes(t.id)}))}, dailyStreak:s.dailyStreak, bestDailyStreak:s.bestDailyStreak, modePlays:{...s.modePlays}, shop:SHOP, xpNeeded: xpForLevel(s.level), tasks: TASKS.map(t => ({ ...t, value: Math.min(t.target, values[t.id]), complete: s.daily.claimed.includes(t.id) })),
+    const today=dayKey(this.now());
+    return { ...s, streak:s.streak, bestStreak:s.bestStreak, lastStreakDate:s.lastStreakDate,
+      canRepairStreak:this.canRepairStreak(s,today), adRewards:this.adStatus(s),
+      cosmetics:s.cosmetics.slice(), equippedFrame:s.equippedFrame, equippedEffect:s.equippedEffect,
+      checkin:{...s.checkin,streak:s.streak,bestStreak:s.bestStreak,checked:s.checkin.lastDate===today}, weekly:{...s.weekly,tasks:WEEKLY_TASKS.map(t=>({...t,value:Math.min(t.target,s.weekly[t.field]||0),complete:(s.weekly[t.field]||0)>=t.target,claimed:s.weekly.claimed.includes(t.id)}))}, dailyStreak:s.dailyStreak, bestDailyStreak:s.bestDailyStreak, modePlays:{...s.modePlays}, shop:SHOP, xpNeeded: xpForLevel(s.level), tasks: TASKS.map(t => ({ ...t, value: Math.min(t.target, values[t.id]), complete: s.daily.claimed.includes(t.id) })),
       achievements: ACHIEVEMENTS.map(a => ({ ...a, rarity: ACHIEVEMENT_RARITY[a.id] || 'common', value: Math.min(a.target, progressValue(s, a)), unlocked: s.unlocked.includes(a.id) })),
       titles: TITLE_REWARDS.map(t => ({ ...t, unlocked: s.unlocked.includes(t.achievementId), rarity: ACHIEVEMENT_RARITY[t.achievementId] || 'common' })), equippedTitle: s.equippedTitle, currentTitle: TITLE_REWARDS.find(t => t.id === s.equippedTitle && s.unlocked.includes(t.achievementId)) || null }; 
   }
@@ -222,5 +385,7 @@ class Progression {
   static get ACHIEVEMENTS() { return ACHIEVEMENTS; }
   static get TITLE_REWARDS() { return TITLE_REWARDS; }
   static get RARITY() { return RARITY; }
+  static get AD_CAPS() { return { daily: AD_DAILY_CAP, item: AD_ITEM_DAILY_CAP, repair: AD_REPAIR_MONTHLY_CAP }; }
 }
+Progression.roundPoints = roundPoints;
 module.exports = Progression;
