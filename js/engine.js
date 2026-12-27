@@ -61,7 +61,14 @@ class Engine{
   const baseShape=ShapeRenderer.SHAPES[(shapeOffset+this.roundIndex)%ShapeRenderer.SHAPES.length];
   const baseRotation=baseShape==='triangle'?Math.floor(this.rng()*3)*120:0;
   this.tileVariants=Array.from({length:count},()=>({shape:baseShape,scale:1,rotation:baseRotation}));
-  this.colors=Array.from({length:count},(_,i)=>hslHex(hue,saturation,Math.min(76,light+(this.targets.includes(i)?diff:i===this.decoy?Math.max(5,Math.floor(diff*.42)):0))));
+  // Target/decoy direction is randomized per round (brighter or darker) so
+  // "pick the brightest" is not a learnable shortcut; |lightness diff| is
+  // unchanged. Base light 39-49 and diff<=25 keep both directions in range.
+  const targetDir=this.rng()<0.5?1:-1;
+  const decoyDir=this.rng()<0.5?1:-1;
+  this.targetDirection=targetDir;
+  const clampLight=v=>Math.max(8,Math.min(76,v));
+  this.colors=Array.from({length:count},(_,i)=>hslHex(hue,saturation,clampLight(light+(this.targets.includes(i)?targetDir*diff:i===this.decoy?decoyDir*Math.max(5,Math.floor(diff*.42)):0))));
   if((this.mode==='chaos'||this.mode==='shape')&&this.ruleType!=='color'){
    this.colors=Array(count).fill(hslHex(hue,saturation,light));
    if(this.mode==='shape') {
@@ -75,7 +82,7 @@ class Engine{
   this.previewColors=null;this.phase='find';this.previewUntil=0;
   if(this.mode==='memory'){
    this.previewColors=Array(count).fill(hslHex(hue,saturation,light));
-   this.targets.forEach(i=>{this.colors[i]=hslHex(hue,saturation,Math.min(76,light+diff));});
+   this.targets.forEach(i=>{this.colors[i]=hslHex(hue,saturation,Math.max(8,Math.min(76,light+targetDir*diff)));});
    this.phase='preview';this.previewUntil=now+Math.max(650,1350-Math.floor(this.found/5)*100);
   }
  }

@@ -55,6 +55,8 @@ function harness({ privacy } = {}) {
   {
     const { app, calls, store } = harness({ privacy: 'agree' });
     await app.start('classic');
+    assert.equal(app.screen, 'game', 'local round starts without waiting for cloud');
+    await app.sessionPromise;
     assert.equal(app.token, 'tok');
     assert.equal(store.get('xy-privacy-v1'), 'agreed');
     assert(calls.some(c => c[0] === 'cloud' && c[1] === 'event' && c[2] === 'game_start'), 'funnel uploads after agreement');
@@ -64,6 +66,7 @@ function harness({ privacy } = {}) {
     const { app } = harness();
     assert.equal(app.privacyAgreed(), true);
     await app.start('classic');
+    await app.sessionPromise;
     assert.equal(app.token, 'tok');
   }
 

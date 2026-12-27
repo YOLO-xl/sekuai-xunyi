@@ -1,6 +1,7 @@
 'use strict';
 
 const KEY = 'xy-progression-v1';
+const BACKUP_KEY = 'xy-progression-backup';
 const SHOP = Object.freeze({hint:{title:'提示道具',price:30,kind:'item'},freeze:{title:'时间冻结',price:45,kind:'item'},shield:{title:'错误保护',price:40,kind:'item'},mint:{title:'薄荷棋盘',price:0,kind:'theme'},sand:{title:'暖沙棋盘',price:120,kind:'theme'},sky:{title:'晴空棋盘',price:120,kind:'theme'}});
 const TASKS = Object.freeze([
   { id: 'play3', title: '完成 3 局挑战', target: 3, reward: 30, field: 'plays' },
@@ -103,9 +104,23 @@ class Progression {
   read() {
     let raw;
     try { raw = this.wx.getStorageSync(KEY); } catch (_) {}
-    const s = raw && raw.version === 1 ? raw : initial(dayKey(this.now()));
+    let s;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      if (raw.version !== 1) {
+        // Unknown/future version: back the original up first, then merge
+        // known fields onto a fresh state instead of wiping progress.
+        try { this.wx.setStorageSync(BACKUP_KEY, raw); } catch (_) {}
+        s = Object.assign(initial(dayKey(this.now())), raw, { version: 1 });
+      } else s = raw;
+    } else {
+      if (raw !== undefined && raw !== null && raw !== '') {
+        try { this.wx.setStorageSync(BACKUP_KEY, raw); } catch (_) {}
+      }
+      s = initial(dayKey(this.now()));
+    }
     const today = dayKey(this.now());
-    if (!s.daily || s.daily.date !== today) s.daily = { date: today, plays: 0, combo: 0, levels: 0, claimed: [] };
+    if (!s.daily || typeof s.daily !== 'object' || s.daily.date !== today) s.daily = { date: today, plays: 0, combo: 0, levels: 0, claimed: [] };
+    s.daily.plays=Math.max(0,Number(s.daily.plays)||0);s.daily.combo=Math.max(0,Number(s.daily.combo)||0);s.daily.levels=Math.max(0,Number(s.daily.levels)||0);s.daily.claimed=Array.isArray(s.daily.claimed)?s.daily.claimed:[];
     s.checkin=s.checkin&&typeof s.checkin==='object'?s.checkin:{lastDate:'',streak:0,bestStreak:0,milestones:[]};s.checkin.milestones=Array.isArray(s.checkin.milestones)?s.checkin.milestones:[];s.checkin.streak=Math.max(0,Number(s.checkin.streak)||0);s.checkin.bestStreak=Math.max(0,Number(s.checkin.bestStreak)||0);
     const wk=weekKey(this.now());if(!s.weekly||s.weekly.key!==wk)s.weekly={key:wk,plays:0,combo:0,daily:0,claimed:[]};s.weekly.claimed=Array.isArray(s.weekly.claimed)?s.weekly.claimed:[];
     s.xp = Math.max(0, Number(s.xp) || 0); s.points = Math.max(0, Number(s.points) || 0);
@@ -125,14 +140,22 @@ class Progression {
     if (!record || !record.id || !record.result || !record.status || record.status.assisted || record.status.endReason === 'quit') return null;
     const s = this.read(); if (s.processed.includes(record.id)) return s;
     const result = record.result, mode = record.mode;
+    // Anti-farm: practice rounds and zero-find rounds earn no points/XP/task
+    // or achievement progress. Daily streak still counts for practice so
+    // showing up is not punished.
+    const practice = record.status.practice === true;
+    const zeroFind = !(Number(result.found) > 0);
+    const earns = !practice && !zeroFind;
     s.processed.push(record.id); s.processed = s.processed.slice(-200);
-    s.rounds += 1; s.bestCombo = Math.max(s.bestCombo, Number(result.maxCombo) || 0);
-    s.bestScore = Math.max(s.bestScore, Number(result.score) || 0);
-    if (mode === 'levels' && record.status.completed) {s.levelRounds += 1;s.levelsCompleted+=1;}
-    if(mode==='levels')s.levelUnlocked=Math.max(s.levelUnlocked,Math.max(0,Math.min(45,Number(result.levelReached)||0)));
-    if(Array.isArray(result.levelStars))result.levelStars.slice(0,45).forEach((v,i)=>{s.levelBestStars[i]=Math.max(s.levelBestStars[i]||0,Math.max(0,Math.min(3,Number(v)||0)));});s.totalStars=s.levelBestStars.reduce((n,v)=>n+v,0);
+    if (earns) {
+      s.rounds += 1; s.bestCombo = Math.max(s.bestCombo, Number(result.maxCombo) || 0);
+      s.bestScore = Math.max(s.bestScore, Number(result.score) || 0);
+      if (mode === 'levels' && record.status.completed) {s.levelRounds += 1;s.levelsCompleted+=1;}
+      if(mode==='levels')s.levelUnlocked=Math.max(s.levelUnlocked,Math.max(0,Math.min(45,Number(result.levelReached)||0)));
+      if(Array.isArray(result.levelStars))result.levelStars.slice(0,45).forEach((v,i)=>{s.levelBestStars[i]=Math.max(s.levelBestStars[i]||0,Math.max(0,Math.min(3,Number(v)||0)));});s.totalStars=s.levelBestStars.reduce((n,v)=>n+v,0);
+    }
     if (mode === 'daily') {
-      s.dailyRounds += 1;
+      if (earns) s.dailyRounds += 1;
       const today = record.date || dayKey(this.now());
       if (s.lastDailyDate !== today) {
         const previous = s.lastDailyDate ? new Date(`${s.lastDailyDate}T00:00:00+08:00`).getTime() : 0;
@@ -142,23 +165,25 @@ class Progression {
         s.bestDailyStreak = Math.max(s.bestDailyStreak, s.dailyStreak);
       }
     }
-    if (['speed','memory','chaos','shape'].includes(mode)) s.modePlays[mode] = (s.modePlays[mode] || 0) + 1;
-    const daily = s.daily; daily.plays += 1; daily.combo = Math.max(daily.combo, Number(result.maxCombo) || 0);
-    s.weekly.plays+=1;s.weekly.combo=Math.max(s.weekly.combo,Number(result.maxCombo)||0);if(mode==='daily')s.weekly.daily+=1;
-    if (mode === 'levels' && record.status.completed) daily.levels += 1;
-    const baseXp = 10 + Math.min(20, Math.floor((Number(result.found) || 0) / 3));
-    this.addXp(s, baseXp); s.points += 10;
-    const taskProgress = { play3: daily.plays, combo20: daily.combo, levels2: daily.levels };
-    TASKS.forEach(task => {
-      if (taskProgress[task.id] >= task.target && !daily.claimed.includes(task.id)) {
-        daily.claimed.push(task.id); s.points += task.reward; this.addXp(s, 10);
-      }
-    });
-    ACHIEVEMENTS.forEach(item => {
-      if (!s.unlocked.includes(item.id) && progressValue(s, item) >= item.target) {
-        s.unlocked.push(item.id); s.points += item.reward; this.addXp(s, 20);
-      }
-    });
+    if (earns) {
+      if (['speed','memory','chaos','shape'].includes(mode)) s.modePlays[mode] = (s.modePlays[mode] || 0) + 1;
+      const daily = s.daily; daily.plays += 1; daily.combo = Math.max(daily.combo, Number(result.maxCombo) || 0);
+      s.weekly.plays+=1;s.weekly.combo=Math.max(s.weekly.combo,Number(result.maxCombo)||0);if(mode==='daily')s.weekly.daily+=1;
+      if (mode === 'levels' && record.status.completed) daily.levels += 1;
+      const baseXp = 10 + Math.min(20, Math.floor((Number(result.found) || 0) / 3));
+      this.addXp(s, baseXp); s.points += 10;
+      const taskProgress = { play3: daily.plays, combo20: daily.combo, levels2: daily.levels };
+      TASKS.forEach(task => {
+        if (taskProgress[task.id] >= task.target && !daily.claimed.includes(task.id)) {
+          daily.claimed.push(task.id); s.points += task.reward; this.addXp(s, 10);
+        }
+      });
+      ACHIEVEMENTS.forEach(item => {
+        if (!s.unlocked.includes(item.id) && progressValue(s, item) >= item.target) {
+          s.unlocked.push(item.id); s.points += item.reward; this.addXp(s, 20);
+        }
+      });
+    }
     this.write(s); return s;
   }
   checkIn() {
@@ -188,6 +213,7 @@ class Progression {
       titles: TITLE_REWARDS.map(t => ({ ...t, unlocked: s.unlocked.includes(t.achievementId), rarity: ACHIEVEMENT_RARITY[t.achievementId] || 'common' })), equippedTitle: s.equippedTitle, currentTitle: TITLE_REWARDS.find(t => t.id === s.equippedTitle && s.unlocked.includes(t.achievementId)) || null }; 
   }
   static get KEY() { return KEY; }
+  static get BACKUP_KEY() { return BACKUP_KEY; }
   static get SHOP(){return SHOP;}
   static get TASKS() { return TASKS; }
   static get WEEKLY_TASKS() { return WEEKLY_TASKS; }

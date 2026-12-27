@@ -8,6 +8,7 @@ const HISTORY_KEY = 'xy-history-v1';
 const MIGRATION_KEY = 'xy-storage-v1:migrated';
 const QUEUE_KEY = 'xy-sync-queue-v1';
 const DAILY_OFFICIAL_KEY = 'xy-daily-official-v1';
+const HISTORY_BACKUP_KEY = 'xy-history-backup-v1';
 const LIMIT = 120;
 const MODES = ['classic', 'levels', 'daily', 'speed', 'memory', 'chaos', 'shape'];
 
@@ -52,14 +53,18 @@ class Storage {
     const key = this.bestKey(mode, date);
     const stored = Number(this.read(key, 0));
     const validStored = Number.isFinite(stored) && stored > 0 ? stored : 0;
-    // 历史记录是成绩事实来源：删除纪录后允许个人最佳下降，避免残留旧高分。
+    // Best cache is authoritative once written: history is capped at 120
+    // rows, so a derived-only best would drop when old records age out.
+    // deleteRecord() explicitly recomputes and rewrites the cache, which is
+    // the only path allowed to lower it.
     const derived = this.history().reduce((max, row) => {
       const dateMatches = mode !== 'daily' || row.date === date;
       return row.mode === mode && dateMatches && this.isEligible(row)
         ? Math.max(max, this.scoreOf(row)) : max;
     }, 0);
-    if (derived !== validStored) this.write(key, derived);
-    return derived;
+    const best = Math.max(validStored, derived);
+    if (best !== validStored) this.write(key, best);
+    return best;
   }
 
   setBest(mode, date, score) {
@@ -175,7 +180,11 @@ class Storage {
 
   history() {
     const raw = this.read(HISTORY_KEY, []);
-    if (!Array.isArray(raw)) return [];
+    if (!Array.isArray(raw)) {
+      // Preserve the corrupted payload for recovery instead of losing it.
+      if (raw !== undefined && raw !== null) this.write(HISTORY_BACKUP_KEY, raw);
+      return [];
+    }
     const seen = new Set();
     const rows = [];
     for (const item of raw) {
@@ -194,6 +203,7 @@ class Storage {
       return;
     }
     const raw = this.read(HISTORY_KEY, []);
+    if (!Array.isArray(raw) && raw !== undefined && raw !== null) this.write(HISTORY_BACKUP_KEY, raw);
     const rows = Array.isArray(raw) ? raw : [];
     const normalized = [];
     const seen = new Set();
@@ -243,10 +253,10 @@ class Storage {
     try {
       const info = this.wx.getStorageInfoSync();
       const keys = Array.isArray(info && info.keys) ? info.keys : [];
-      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === HISTORY_BACKUP_KEY || key === 'xy-progression-backup' || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
       for (const key of targets) this.wx.removeStorageSync(key);
       const remaining = this.wx.getStorageInfoSync().keys || [];
-      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === HISTORY_BACKUP_KEY || key === 'xy-progression-backup' || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
     } catch (_) { return false; }
   }
 }

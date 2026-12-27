@@ -1,7 +1,7 @@
 'use strict';
 const KEY='xy-telemetry-v1';
 class Telemetry{
- constructor(wx,now=()=>Date.now(),uploader=null){this.wx=wx;this.now=now;this.uploader=uploader;}
+ constructor(wx,now=()=>Date.now(),uploader=null){this.wx=wx;this.now=now;this.uploader=uploader;this.pendingUploads=[];}
  read(){try{const x=this.wx.getStorageSync(KEY);return x&&x.version===1?x:{version:1,days:{},events:{}}}catch(_){return{version:1,days:{},events:{}}}}
  track(name,mode=''){
   if(!/^(app_open|game_start|game_complete|game_fail|game_quit|item_use|daily_start|share_click|share_attempt|share_open)$/.test(name))return false;
@@ -12,9 +12,22 @@ class Telemetry{
   try{this.wx.setStorageSync(KEY,s)}catch(_){return false}
   // Aggregate funnel upload: event name only, no identity/mode payload.
   if(this.uploader&&/^(app_open|game_start|game_complete|game_fail|share_attempt|share_open)$/.test(name)){
-   try{const r=this.uploader(name);if(r&&r.catch)r.catch(()=>{})}catch(_){}
+   let sent=false;
+   try{const r=this.uploader(name);if(r){sent=true;if(r.catch)r.catch(()=>{})}}catch(_){}
+   // Privacy gate closed (uploader returned null): queue for later flush
+   // so the funnel does not lose pre-agreement events.
+   if(!sent&&this.pendingUploads.length<20)this.pendingUploads.push(name);
   }
   return true
+ }
+ flushUploads(){
+  if(!this.uploader||!this.pendingUploads.length)return;
+  const queued=this.pendingUploads;this.pendingUploads=[];
+  for(const name of queued){
+   let sent=false;
+   try{const r=this.uploader(name);if(r){sent=true;if(r.catch)r.catch(()=>{})}}catch(_){}
+   if(!sent&&this.pendingUploads.length<20)this.pendingUploads.push(name);
+  }
  }
  snapshot(){return this.read()}
 }

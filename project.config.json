@@ -2,7 +2,7 @@
   "description": "色块寻异 · 原生小游戏及可选云开发排行榜",
   "compileType": "minigame",
   "appid": "wxaaf865b81f4415b3",
-  "projectname": "sekuai-xunyi-v1.1-full",
+  "projectname": "sekuai-xunyi",
   "setting": {
     "es6": true,
     "minified": true,
@@ -11,7 +11,7 @@
     "postcss": false,
     "compileWorklet": false,
     "uglifyFileName": false,
-    "uploadWithSourceMap": true,
+    "uploadWithSourceMap": false,
     "packNpmManually": false,
     "packNpmRelationList": [],
     "minifyWXSS": true,
@@ -37,21 +37,17 @@
         "type": "folder"
       },
       {
-        "value": "README.md",
-        "type": "file"
-      },
-      {
-        "value": "PRIVACY.md",
-        "type": "file"
-      },
-      {
         "value": "database.rules.json",
         "type": "file"
+      },
+      {
+        "value": "\\.md$",
+        "type": "regexp"
       }
     ],
     "include": []
   },
-  "libVersion": "latest",
+  "libVersion": "3.4.0",
   "cloudfunctionRoot": "cloudfunctions/",
   "simulatorPluginLibVersion": {},
   "isGameTourist": false,

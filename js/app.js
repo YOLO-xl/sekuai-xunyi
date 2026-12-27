@@ -18,8 +18,17 @@ module.exports=function createApp(wx,config,clock,scheduler){
  a.privacyState='';try{a.privacyState=(wx.getStorageSync&&wx.getStorageSync('xy-privacy-v1'))||''}catch(_){}
  a.privacyNeeded=typeof wx.requirePrivacyAuthorize==='function'||typeof wx.onNeedPrivacyAuthorization==='function';
  a.privacyAgreed=()=>!a.privacyNeeded||a.privacyState==='agreed';
- a.setPrivacy=s=>{a.privacyState=s;try{wx.setStorageSync&&wx.setStorageSync('xy-privacy-v1',s)}catch(_){}};
- if(wx.getPrivacySetting)try{wx.getPrivacySetting({success:r=>{if(r&&r.needAuthorization===false&&a.privacyState!=='agreed')a.setPrivacy('agreed')}})}catch(_){}
+ a.setPrivacy=s=>{a.privacyState=s;try{wx.setStorageSync&&wx.setStorageSync('xy-privacy-v1',s)}catch(_){}if(s==='agreed'){a.flushAppOpen&&a.flushAppOpen();if(a.telemetry)a.telemetry.flushUploads()}};
+ // System privacy state is authoritative: a revoked agreement clears the
+ // local cache, and app_open is only reported after the state is known.
+ a.privacyConfirmed=!wx.getPrivacySetting;
+ a._appOpenPending=true;
+ a.flushAppOpen=()=>{if(!a._appOpenPending||!a.telemetry)return;a._appOpenPending=false;a.telemetry.track('app_open')};
+ if(wx.getPrivacySetting)try{wx.getPrivacySetting({success:r=>{
+   if(r&&r.needAuthorization===false){if(a.privacyState!=='agreed')a.setPrivacy('agreed')}
+   else if(a.privacyState==='agreed')a.setPrivacy('');
+   a.privacyConfirmed=true;a.flushAppOpen();
+ },fail:()=>{a.privacyConfirmed=true;a.flushAppOpen()}})}catch(_){a.privacyConfirmed=true}
  const privacyModal=done=>{if(!wx.showModal){done(false);return}wx.showModal({title:'隐私授权',content:'同意后将调用云函数：用微信标识哈希做排行榜去重与限速，并上报不带身份的聚合事件计数。拒绝可纯本地游玩，不影响玩法。',confirmText:'同意',cancelText:'拒绝',success:r=>done(!!r.confirm),fail:()=>done(false)})};
  let privacyPromise=null;
  if(wx.onNeedPrivacyAuthorization)try{wx.onNeedPrivacyAuthorization(resolve=>{
@@ -38,7 +47,7 @@ module.exports=function createApp(wx,config,clock,scheduler){
   });
   return privacyPromise;
  };
- const info=()=>{const base=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();try{if(wx.getMenuButtonBoundingClientRect)base.menuButton=wx.getMenuButtonBoundingClientRect()}catch(_){}return base};a.renderer=new Renderer(wx.createCanvas(),info());a.telemetry=new Telemetry(wx,undefined,name=>a.board.enabled&&a.privacyAgreed()?a.board.call('event',{name}):null);a.telemetry.track('app_open');
+ const info=()=>{const base=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();try{if(wx.getMenuButtonBoundingClientRect)base.menuButton=wx.getMenuButtonBoundingClientRect()}catch(_){}return base};a.renderer=new Renderer(wx.createCanvas(),info());a.telemetry=new Telemetry(wx,undefined,name=>a.board.enabled&&a.privacyAgreed()?a.board.call('event',{name}):null);if(a.privacyConfirmed)a.flushAppOpen();
  const schedule=scheduler||{set:f=>setTimeout(f,50),clear:id=>clearTimeout(id)};
  a.canReward=()=>config.monetizationEnabled===true&&!!(config.adUnitId||config.devSimulatedContinue===true);
  a.key=()=>a.board.storage.bestKey(a.engine.mode,a.engine.date);
@@ -55,52 +64,74 @@ module.exports=function createApp(wx,config,clock,scheduler){
   a.message='本机存储失败，本局成绩暂未保存';return null
  };
  a.draw=()=>a.renderer.draw(a);a.stop=()=>{if(a.frame!==null)schedule.clear(a.frame);a.frame=null};
- a.loop=()=>{a.frame=null;if(a.hidden)return;if(a.screen==='game'){const t=a.now();if(a.reveal){if(t>=a.reveal.until){a.reveal=null;a.finishRound();return}}else{const alive=a.engine.tick(t,Date.now());if(!alive){trace('AUTO_END',`mode=${a.engine.mode}; now=${t}; deadline=${a.engine.deadline}; running=${a.engine.running}; reason=${a.engine.endReason}`);a.end();if(a.screen!=='game')return}}}a.draw();if(a.screen==='game'&&!a.busy)a.frame=schedule.set(a.loop)};
+ a.loop=()=>{a.frame=null;if(a.hidden)return;if(a.screen==='game'&&a.privacyPrompting){a.draw();a.frame=schedule.set(a.loop);return}if(a.screen==='game'){const t=a.now();if(a.reveal){if(t>=a.reveal.until){a.reveal=null;a.finishRound();return}}else{const alive=a.engine.tick(t,Date.now());if(!alive){trace('AUTO_END',`mode=${a.engine.mode}; now=${t}; deadline=${a.engine.deadline}; running=${a.engine.running}; reason=${a.engine.endReason}`);a.end();if(a.screen!=='game')return}}}a.draw();if(a.screen==='game'&&!a.busy)a.frame=schedule.set(a.loop)};
  a.start=async mode=>{
   trace('START_REQUEST',`mode=${mode}; screen=${a.screen}; busy=${a.busy}`);
   if(!['classic','levels','daily','speed','memory','chaos','shape'].includes(mode)){trace('START_REJECTED',`invalid mode=${mode}`);return}
   if(a.busy)return;
   if(a.reveal){a.reveal=null;a.finishRound()}
   if(a.pendingResult&&!a.commit()){a.draw();return}
-  a.stop();a.busy=true;a.draw();
-  const version=++a.version;trace('START_INIT',`mode=${mode}; version=${version}; now=${a.now()}`);a.token=null;let data;
+  a.stop();
+  const version=++a.version;trace('START_INIT',`mode=${mode}; version=${version}; now=${a.now()}`);a.token=null;a.sessionPending=false;
   try{
-   if(a.board.enabled&&['classic','levels','daily'].includes(mode)&&a.privacyNeeded&&a.privacyState===''){
-    await a.ensurePrivacy();if(version!==a.version)return;
-   }
-   if(a.board.enabled&&a.privacyAgreed()&&['classic','levels','daily'].includes(mode)){
-    try{data=await a.board.call('session',{mode})}
-    catch(_){a.message='云服务不可用，本轮仅离线练习'}
-   }
-   if(version!==a.version)return;
-   // Build the next round separately. Do not mutate the finished engine until
-   // initialization succeeds; this keeps the result screen recoverable.
+   // Local round starts immediately; privacy prompt + cloud session run
+   // async and bind late. Weak network never blocks the first tap.
    const nextEngine=new Engine();
    const progressionSnapshot=a.board.storage.progression.snapshot();
    const savedLevel=progressionSnapshot.levelUnlocked||0;
    const levelStart=mode==='levels'&&savedLevel<45?savedLevel:0;
-   nextEngine.start(mode,a.now(),data&&data.seed,data&&data.date,Date.now(),levelStart);
+   nextEngine.start(mode,a.now(),undefined,day(),Date.now(),levelStart);
    if(mode==='daily')nextEngine.practice=!a.board.storage.claimDailyOfficial(nextEngine.date||day());
    nextEngine.levelStars=Array.isArray(progressionSnapshot.levelBestStars)?progressionSnapshot.levelBestStars.slice(0,45):Array(45).fill(0);
    nextEngine.totalStars=Number(progressionSnapshot.totalStars)||0;
-   if(version!==a.version)return;
    a.engine=nextEngine;a.telemetry.track('game_start',mode);if(mode==='daily')a.telemetry.track('daily_start',mode);trace('START_READY',`mode=${mode}; size=${nextEngine.size}; colors=${nextEngine.colors.length}; deadline=${nextEngine.deadline}; running=${nextEngine.running}`);a.roundStartedAt=nextEngine.startedAt;
    a.currentResult=null;a.pendingResult=false;a.feedback=null;a.newAchievements=[];
-   a.token=data?data.token:null;a.busy=false;a.screen='game';
-   a.message=nextEngine.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':data?'云端场次已建立':a.board.enabled?(a.privacyAgreed()?'云端未连接，本轮无共享提交资格':'未授权隐私，本轮纯本地游玩'):'本机挑战，不向网络提交';
+   a.busy=false;a.screen='game';
+   const cloudMode=a.board.enabled&&['classic','levels','daily'].includes(mode);
+   a.message=nextEngine.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':cloudMode?(a.privacyAgreed()?'云端场次建立中…':'未授权隐私，本轮纯本地游玩'):'本机挑战，不向网络提交';
    a.loop();
+   if(cloudMode){
+    a.sessionPending=true;
+    const promptStartedAt=a.now();
+    a.sessionPromise=(async()=>{
+     try{
+      if(a.privacyNeeded&&a.privacyState===''){
+       a.privacyPrompting=true;
+       const ok=await a.ensurePrivacy();
+       a.privacyPrompting=false;
+       // Do not charge prompt time against the round timer.
+       const shift=Math.max(0,a.now()-promptStartedAt);
+       if(version===a.version&&shift>0){a.engine.deadline+=shift;if(a.engine.previewUntil)a.engine.previewUntil+=shift}
+       if(!ok){if(version===a.version&&a.screen==='game')a.message='未授权隐私，本轮纯本地游玩';return}
+      }
+      if(!a.privacyAgreed())return;
+      const data=await a.board.call('session',{mode});
+      if(version!==a.version)return;
+      a.token=data&&data.token||null;
+      if(a.token&&a.screen==='result'&&!a.engine.practice){a.message='云端场次已建立，可提交排行榜';a.draw()}
+      else if(a.token&&a.screen==='game'&&a.message==='云端场次建立中…')a.message='云端场次已建立';
+     }catch(_){
+      if(version===a.version&&a.screen==='game')a.message='云服务不可用，本轮仅离线练习';
+      else if(version===a.version&&a.screen==='result'&&!a.token)a.message='云端未连接，本轮无共享提交资格';
+     }finally{
+      if(version===a.version)a.sessionPending=false;
+     }
+    })();
+   }else a.sessionPromise=Promise.resolve();
   }catch(err){
    if(version!==a.version)return;
    a.busy=false;trace('START_ERROR',err&&err.stack||err);a.message='新一局启动失败，请重试或返回首页';
    a.draw();
   }
  };
- a.choose=i=>{if(a.screen!=='game'||a.hidden||a.busy||a.reveal)return;const before=a.engine.score,correct=a.engine.choose(i,a.now(),Date.now());a.feedback={kind:correct?'hit':'miss',index:i,at:a.now(),points:correct?a.engine.score-before:0,combo:a.engine.combo};a.message=correct?`找到了！共发现 ${a.engine.found} 块`:'再看一眼，试试另一块。';try{if(wx.vibrateShort)wx.vibrateShort(correct?{type:'light'}:{type:'medium'})}catch(_){try{wx.vibrateShort&&wx.vibrateShort()}catch(__){}}if(!a.engine.running)a.end();else a.draw()};
+ a.choose=i=>{if(a.screen!=='game'||a.hidden||a.busy||a.reveal)return;
+  if(a.engine.mode==='memory'&&a.engine.phase==='preview'){a.message='记住棋盘，稍后找出变化的那一块';a.draw();return}const before=a.engine.score,correct=a.engine.choose(i,a.now(),Date.now());a.feedback={kind:correct?'hit':'miss',index:i,at:a.now(),points:correct?a.engine.score-before:0,combo:a.engine.combo};a.message=correct?`找到了！共发现 ${a.engine.found} 块`:'再看一眼，试试另一块。';try{if(wx.vibrateShort)wx.vibrateShort(correct?{type:'light'}:{type:'medium'})}catch(_){try{wx.vibrateShort&&wx.vibrateShort()}catch(__){}}if(!a.engine.running)a.end();else a.draw()};
  a.end=()=>{if(a.screen!=='game'||a.busy)return;if(a.reveal){a.reveal=null;a.finishRound();return}if(a.engine.running)a.engine.finish('quit',Date.now());const reason=a.engine.endReason;if((reason==='timeout'||reason==='failed')&&a.engine.targets&&a.engine.targets.length){a.reveal={targets:a.engine.targets.slice(),until:a.now()+800};a.message='正确答案在这里';trace('REVEAL',`mode=${a.engine.mode}; reason=${reason}`);a.stop();a.loop();return}a.finishRound()};
- a.finishRound=()=>{if(a.screen!=='game')return;a.stop();trace('END_REQUEST',`mode=${a.engine.mode}; running=${a.engine.running}; reason=${a.engine.endReason}; found=${a.engine.found}`);if(a.engine.running)a.engine.finish('quit',Date.now());a.stop();a.bestBefore=a.board.storage.best(a.engine.mode,a.engine.date);a.newRecord=!a.engine.assisted&&a.engine.rankable()&&a.engine.score>a.bestBefore;a.screen='result';a.telemetry.track(a.engine.endReason==='completed'||a.engine.endReason==='timeout'?'game_complete':a.engine.endReason==='failed'?'game_fail':'game_quit',a.engine.mode);a.lastEndReason=a.engine.endReason||'unknown';trace('RESULT_SCREEN',`mode=${a.engine.mode}; reason=${a.lastEndReason}; found=${a.engine.found}; score=${a.engine.score}`);a.pendingResult=true;if(!a.engine.failed||!a.canReward())a.commit();if(!a.pendingResult)a.message=a.engine.practice?'每日练习局 · 不计排行榜':a.engine.itemAssisted?'道具辅助局，不参与共享排行榜':a.engine.assisted?'辅助练习，不提交共享成绩':a.board.enabled?(a.token?'自愿提交后公开昵称和分数':'本轮离线，没有云端场次'):'未配置云环境，当前仅本机记录';a.draw()};
+ a.finishRound=()=>{if(a.screen!=='game')return;a.stop();trace('END_REQUEST',`mode=${a.engine.mode}; running=${a.engine.running}; reason=${a.engine.endReason}; found=${a.engine.found}`);if(a.engine.running)a.engine.finish('quit',Date.now());a.stop();a.bestBefore=a.board.storage.best(a.engine.mode,a.engine.date);a.newRecord=!a.engine.assisted&&a.engine.rankable()&&a.engine.score>a.bestBefore;a.screen='result';a.telemetry.track(a.engine.endReason==='completed'||a.engine.endReason==='timeout'?'game_complete':a.engine.endReason==='failed'?'game_fail':'game_quit',a.engine.mode);a.lastEndReason=a.engine.endReason||'unknown';trace('RESULT_SCREEN',`mode=${a.engine.mode}; reason=${a.lastEndReason}; found=${a.engine.found}; score=${a.engine.score}`);a.pendingResult=true;if(!a.engine.failed||!a.canReward())a.commit();if(!a.pendingResult)a.message=a.engine.practice?'每日练习局 · 不计排行榜':a.engine.itemAssisted?'道具辅助局，不参与共享排行榜':a.engine.assisted?'辅助练习，不提交共享成绩':a.board.enabled?(a.token?'自愿提交后公开昵称和分数':a.sessionPending?'云端场次建立中，建立后可提交排行榜':'本轮离线，没有云端场次，无提交资格'):'未配置云环境，当前仅本机记录';a.draw()};
  a.home=()=>{if(a.busy)return;if(a.reveal){a.reveal=null;a.finishRound()}if(a.pendingResult&&!a.commit()){a.draw();return}a.stop();a.version++;a.screen='menu';a.draw()};
- a.continue=async()=>{if(a.busy||!a.canReward()||!a.engine.canContinue())return;a.busy=true;a.draw();const version=a.version;const earned=config.adUnitId?await a.reward.show():config.devSimulatedContinue===true;if(version!==a.version)return;if(!earned){a.busy=false;a.message='广告未完成或不可用，不发放奖励';a.draw();return}if(!a.engine.continue()){a.busy=false;return}a.pendingResult=false;a.currentResult=null;if(a.token){try{await a.board.call('continue',{token:a.token})}catch(_){a.token=null}}if(version!==a.version)return;a.busy=false;a.screen='game';a.message='辅助练习 · 恢复 1 次机会';a.stop();a.loop()};
+ a.continue=async()=>{if(a.busy||!a.canReward()||!a.engine.canContinue())return;a.busy=true;a.draw();const version=a.version;const earned=config.adUnitId?await a.reward.show():config.devSimulatedContinue===true;if(version!==a.version)return;if(!earned){a.busy=false;a.message='广告未完成或不可用，不发放奖励';a.draw();return}if(!a.engine.continue()){a.busy=false;return}a.pendingResult=false;a.currentResult=null;if(a.sessionPending&&a.sessionPromise)await a.sessionPromise;if(a.token){try{await a.board.call('continue',{token:a.token})}catch(_){a.token=null}}if(version!==a.version)return;a.busy=false;a.screen='game';a.message='辅助练习 · 恢复 1 次机会';a.stop();a.loop()};
  a.submit=async()=>{const e=a.engine;if(a.busy||e.practice)return;
+  if(a.sessionPending&&a.sessionPromise)await a.sessionPromise;
   if(!a.token&&a.board.enabled&&e.rankable()&&!a.privacyAgreed()){
    const ok=await a.ensurePrivacy();
    a.message=ok?'已授权隐私，下一局起可提交云端排行榜':'未授权隐私，成绩仅保存在本机';a.draw();return;

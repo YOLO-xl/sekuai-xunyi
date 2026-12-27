@@ -100,8 +100,12 @@ class Renderer {
       this.rounded(x, y + 2, w, h, 15, '#5142B7');
       this.roundedGradient(x, y, w, h - 2, 15, '#7867F2', '#4B8CEB');
     }
-    this.text(label, x + w / 2, y + h / 2 + 5, 14, fg, w - 22, 700, 'center');
-    if (enabled) this.buttons.push({ x, y, w, h, action });
+    const fontSize = w < 80 ? 11 : w < 110 ? 12 : 14;
+    this.text(label, x + w / 2, y + h / 2 + 5, fontSize, fg, w - 10, 700, 'center');
+    if (enabled) {
+      const hitH = Math.max(40, h);
+      this.buttons.push({ x, y: y - (hitH - h) / 2, w, h: hitH, action });
+    }
   }
 
   card(x, y, w, h, fill = '#FFFFFF') {
@@ -199,10 +203,10 @@ class Renderer {
     this.text('经典挑战 · 30 秒限时', 187.5, 307, 10, 'rgba(255,255,255,0.9)', 300, 500, 'center');
     this.buttons.push({ x: 20, y: 262, w: 335, h: 54, action: () => a.start('classic') });
     this.buttons.push({ x: 20, y: 176, w: 335, h: 78, action: () => a.start('daily') });
-    if (a.challenge) this.buttons.push({ x: 263, y: 54, w: 92, h: 30, action: () => a.startChallenge() });
+    if (a.challenge) this.buttons.push({ x: 263, y: 49, w: 92, h: 40, action: () => a.startChallenge() });
     this.text('选择挑战模式', 20, 342, 15, '#302D5B', 200, 700);
-    this.pill('更多玩法', 278, 322, 77, '#E5E2FF', '#6254C8');
-    this.buttons.push({ x: 270, y: 320, w: 85, h: 30, action: () => a.openModes() });
+    this.pill('更多玩法', 278, 320, 77, '#E5E2FF', '#6254C8');
+    this.buttons.push({ x: 270, y: 312, w: 85, h: 40, action: () => a.openModes() });
     const modes = [
       { title: '经典挑战', desc: '30 秒限时 · 连击加分', tag: 'QUICK', color: '#E7E2FF', accent: '#725CEB', mode: 'classic' },
       { title: '闯关挑战', desc: '45 个关卡 · 三章成长挑战', tag: 'LEVELS', color: '#FFE8D9', accent: '#F08A55', mode: 'levels' },
@@ -230,15 +234,15 @@ class Renderer {
     this.button('排行榜', 20, 588, 162, 46, () => a.openBoard(), !a.busy, true);
     this.button('成长中心', 193, 588, 162, 46, () => a.openProgression('menu'), !a.busy, true);
     this.text(a.board.enabled ? '云端排行榜已配置' : '离线模式 · 成绩仅保存在当前设备',
-      187.5, 656, 11, '#8586A6', 335, 400, 'center');
-    this.text('玩法与隐私说明', 187.5, 686, 11, '#8586A6', 160, 500, 'center');
-    this.buttons.push({ x: 95, y: 666, w: 185, h: 30, action: () => a.help() });
+      187.5, 656, 11, '#6B6E8F', 335, 400, 'center');
+    this.text('玩法与隐私说明', 187.5, 686, 11, '#6B6E8F', 160, 500, 'center');
+    this.buttons.push({ x: 95, y: 664, w: 185, h: 40, action: () => a.help() });
   }
 
   drawModes(a) {
     const p=a.board.storage.progression.snapshot();
     this.text('特殊玩法',20,103,25,'#292653',335,700);
-    this.text('四种规则，四种观察方式；成绩保存在本机。',20,127,11,'#8586A6',335);
+    this.text('四种规则，四种观察方式；成绩保存在本机。',20,127,11,'#6B6E8F',335);
     const modes=[
       {mode:'speed',title:'极速挑战',desc:'15 秒倒计时 · 连续刷新棋盘',color:'#FFE8D9',accent:'#E87945',tag:'15 SEC'},
       {mode:'memory',title:'记忆挑战',desc:'先观察棋盘，再找出变化色块',color:'#E5E2FF',accent:'#715CEB',tag:'MEMORY'},
@@ -258,7 +262,7 @@ class Renderer {
       this.text(m.title,96,y+27,15,'#292653',160,700);
       this.text(m.desc,96,y+46,9,'#777B9D',220);
       const best=a.board.storage.best?a.board.storage.best(m.mode):0;
-      this.text(`最佳 ${best} 分 · ${(p.modePlays&&p.modePlays[m.mode])||0}/10 局`,96,y+65,9,'#8586A6',220);
+      this.text(`最佳 ${best} 分 · ${(p.modePlays&&p.modePlays[m.mode])||0}/10 局`,96,y+65,9,'#6B6E8F',220);
       this.pill(m.tag,275,y+12,65,m.color,m.accent);
       this.buttons.push({x:20,y,w:335,h:80,action:()=>a.start(m.mode)});
     });
@@ -276,28 +280,29 @@ class Renderer {
     this.card(20, 105, 335, 83);
     let left = null;
     if (e.mode === 'levels') {
-      this.text('当前关卡', 38, 132, 11, '#8586A6', 100);
+      this.text('当前关卡', 38, 132, 11, '#6B6E8F', 100);
       this.text(`${Math.min(45,e.levelIndex+1)} / 45`, 38, 165, 25, '#233B2E', 130, 700);
-      this.text(`本章星星 ${e.totalStars}`, 210, 132, 11, '#8586A6', 100);
-      this.text('剩余机会', 210, 132, 11, '#8586A6', 100);
+      this.text(`累计星星 ${e.totalStars} / 135`, 38, 183, 11, '#6B6E8F', 150);
+      this.text('剩余机会', 210, 132, 11, '#6B6E8F', 100);
       this.text(`${e.lives}`, 210, 165, 25, '#E57B55', 100, 700);
     } else {
       left = Math.max(0, e.deadline - a.now()) / 1000;
-      this.text('剩余时间', 38, 132, 11, '#8586A6', 100);
+      this.text('剩余时间', 38, 132, 11, '#6B6E8F', 100);
       const urgent = left < 5;
       this.text(`${left.toFixed(1)}s`, 38, 165, 25,
         urgent ? (Math.floor(a.now() / 250) % 2 ? '#E5484D' : '#FF8A8A') : left <= 8 ? '#E76E72' : '#233B2E', 130, 700);
-      this.text('当前得分', 210, 132, 11, '#8586A6', 100);
+      this.text('当前得分', 210, 132, 11, '#6B6E8F', 100);
       this.text(`${e.score}`, 210, 165, 25, '#6254D9', 100, 700);
       // A quiet progress rail adds urgency without changing the restrained palette.
       this.rounded(38, 176, 299, 4, 2, '#E4E5F3');
       this.rounded(38, 176, 299 * Math.max(0, Math.min(1, left / (e.mode === 'daily' ? 45 : e.mode === 'speed' ? 15 : 30))), 4, 2,
         urgent ? '#E5484D' : left <= 10 ? '#D58A72' : '#3DBFC2');
     }
-    const instruction=e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
+    const previewing=e.mode==='memory'&&e.phase==='preview';
+    const instruction=previewing?'记住棋盘':e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
     this.text(instruction, 187.5, 222, 17, '#302D5B', 335, 700, 'center');
     const isNewPlayer = (() => { try { return (a.board.storage.history() || []).length === 0; } catch (_) { return false; } })();
-    this.text(isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='shape'?'颜色相同，注意观察每个图案的轮廓':e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块是相近颜色的干扰项':'仔细观察，点击你认为不同的一格', 187.5, 245, 11, '#8586A6', 335, 400, 'center');
+    this.text(previewing?'记住每一块的位置，稍后找出变化的那一块':isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='shape'?'颜色相同，注意观察每个图案的轮廓':e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块是相近颜色的干扰项':'仔细观察，点击你认为不同的一格', 187.5, 245, 11, '#6B6E8F', 335, 400, 'center');
 
     // The board is constrained to its own 278×278 viewport. Every grid size
     // (2×2 through 6×6) is fitted inside it, leaving a guaranteed gap above stats.
@@ -316,7 +321,8 @@ class Renderer {
     }
     this.rounded(minX-7,minY-7,maxX-minX+14,maxY-minY+14,19,'#C9C5EA');
     this.rounded(minX-5,minY-9,maxX-minX+10,maxY-minY+14,17,frame,'#FFFFFF');
-    e.colors.forEach((color, i) => {
+    const boardColors=previewing&&Array.isArray(e.previewColors)?e.previewColors:e.colors;
+    boardColors.forEach((color, i) => {
       const rect=cells[i];
       const x=rect.x,y=rect.y,cell=rect.w;
       const feedback = a.feedback && a.feedback.index === i ? a.feedback : null;
@@ -339,7 +345,7 @@ class Renderer {
       if(e.effects&&e.effects.hint===i)ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'#F4C45E',variant.rotation||0,Math.min(1.15,drawScale+0.12));
       if(e.selectedTargets&&e.selectedTargets.includes(i))ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'#FFFFFF',variant.rotation||0,Math.min(1.18,drawScale+0.18));
       if(active&&this.ctx.globalAlpha!==undefined){ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,feedback.kind==='hit'?'#FFFFFF':'#E76E72',variant.rotation||0,drawScale+0.1);}
-      this.buttons.push({ x, y, w: cell, h: cell, contains:(px,py)=>ShapeRenderer.contains(shape,px,py,rect,variant.rotation||0,variant.scale||1), action: () => a.choose(i) });
+      this.buttons.push({ x, y, w: cell, h: cell, board: true, cx: x + cell / 2, cy: y + cell / 2, action: () => a.choose(i) });
     });
     if (a.reveal) this.text('正确答案在这里', 187.5, 252, 13, '#C14E91', 335, 700, 'center');
     if (a.feedback && a.now() - a.feedback.at < 420 && a.feedback.kind === 'hit') {
@@ -353,11 +359,11 @@ class Renderer {
 
     // Fixed footer begins below the board viewport; it can never cover a tile.
     this.card(20, 552, 335, 62);
-    this.text('连续命中', 38, 576, 10, '#8586A6', 100);
+    this.text('连续命中', 38, 576, 10, '#6B6E8F', 100);
     if (e.combo >= 5) this.rounded(34, 580, 86, 26, 13, 'rgba(54,190,220,0.16)', '#36BEDC');
     this.text(`${e.combo} 连击`, 38, 599, 17, e.combo >= 10 ? '#E58B45' : e.combo >= 5 ? '#1593B5' : '#6254D9', 120, 700);
-    this.text(`倍率 ×${e.multiplier().toString().replace('.5','½')}`, 128, 599, 12, e.combo >= 5 ? '#E58B45' : '#8586A6', 80, 700);
-    this.text('本轮最高', 230, 576, 10, '#8586A6', 100);
+    this.text(`倍率 ×${e.multiplier().toString().replace('.5','½')}`, 128, 599, 12, e.combo >= 5 ? '#E58B45' : '#6B6E8F', 80, 700);
+    this.text('本轮最高', 230, 576, 10, '#6B6E8F', 100);
     this.text(`${e.maxCombo}`, 230, 599, 17, '#302D5B', 80, 700);
     const inv=a.board&&a.board.storage&&a.board.storage.progression?a.board.storage.progression.snapshot().inventory:{hint:0,freeze:0,shield:0};
     this.button(`提示 ${inv.hint||0}`,20,620,101,29,()=>a.useItem('hint'),!a.busy,true);
@@ -375,16 +381,16 @@ class Renderer {
     const grade = require('./share').eyeGrade(e.mode, e.found);
     this.rounded(282, 178, 56, 56, 16, grade.grade === 'S' ? '#FFF2D9' : '#F0EEFF', grade.grade === 'S' ? '#F4C45E' : '#DCD9FA');
     this.text(grade.grade, 310, 212, 26, grade.grade === 'S' ? '#C17B25' : '#6254D9', 48, 700, 'center');
-    this.text(`眼力评级 · ${grade.label}`, 310, 228, 8, '#8586A6', 54, 600, 'center');
+    this.text(`眼力评级 · ${grade.label}`, 310, 228, 8, '#6B6E8F', 54, 600, 'center');
     if (a.newRecord) {
       this.rounded(196, 116, 159, 28, 14, 'rgba(244,196,94,0.25)', '#F4C45E');
       this.text('★ 新纪录', 275.5, 135, 13, '#C17B25', 145, 700, 'center');
     }
-    this.text('本轮得分', 38, 194, 11, '#8586A6', 120);
+    this.text('本轮得分', 38, 194, 11, '#6B6E8F', 120);
     this.text(`${e.score}`, 38, 253, 52, '#6254D9', 250, 700);
     this.text(`找到 ${e.found} 块`, 210, 225, 14, '#302D5B', 120, 600);
     if(e.mode==='levels')this.text(`累计星星 ${e.totalStars} / 135`,210,273,11,'#E58B45',130,600);
-    this.text(`最高连击 ${e.maxCombo}`, 210, 251, 12, '#8586A6', 130);
+    this.text(`最高连击 ${e.maxCombo}`, 210, 251, 12, '#6B6E8F', 130);
     this.rounded(38, 274, 299, 1, 1, '#E4E5F3');
     this.text(e.mode==='levels'?`最近关卡 ${e.levelIndex?e.levelStars[e.levelIndex-1]:0} 星 · 累计 ${e.totalStars}/135 星`:e.practice?'每日练习局 · 今日正式成绩已记录，不计排行榜':e.itemAssisted?'道具辅助局 · 不计排行榜':e.assisted ? '辅助练习不计入排行榜' : (a.newRecord ? `新纪录！超过此前最佳 ${a.bestBefore} 分` : `本机最佳 ${a.best()} 分`), 38, 299, 11, a.newRecord ? '#6254D9' : '#77799D', 300, a.newRecord ? 700 : 400);
     if (e.canContinue() && a.canReward()) {
@@ -422,7 +428,7 @@ class Renderer {
     const labels = [{ key: '', label: '全部' }, { key: 'classic', label: '经典' },
       { key: 'levels', label: '闯关' }, { key: 'daily', label: '每日' }, { key: 'special', label: '特殊' }];
     this.text('个人成绩', 20, 101, 25, '#292653', 335, 700);
-    this.text('本机历史 · 最多保留最近 120 局', 20, 124, 11, '#8586A6', 335);
+    this.text('本机历史 · 最多保留最近 120 局', 20, 124, 11, '#6B6E8F', 335);
     labels.forEach((item, i) => {
       const x = 20 + i * 67;
       this.button(item.label, x, 146, 62, 36, () => a.changeRecordMode(item.key), true, mode !== item.key);
@@ -439,7 +445,7 @@ class Renderer {
     bests.forEach((item, i) => {
       const x = 36 + i * colW;
       if (i) this.rounded(x - 10, cardY + 18, 1, 48, 1, '#E4E5F3');
-      this.text(item.label, x, cardY + 31, 10, '#8586A6', colW - 10);
+      this.text(item.label, x, cardY + 31, 10, '#6B6E8F', colW - 10);
       this.text(`${item.score} 分`, x, cardY + 59, 19, '#6254D9', colW - 10, 700);
     });
     this.text(`历史记录 · ${a.recordData.total} 局`, 20, 311, 15, '#302D5B', 220, 700);
@@ -462,12 +468,12 @@ class Renderer {
         const time = stamp ? new Date(stamp).toLocaleString() : '';
         const duration = isNew ? row.duration : Math.max(0, stamp - Number(row.startedAt || stamp));
         this.text(`${label}  ·  ${date}`, 34, y + 23, 12, '#39365F', 220, 600);
-        this.text(`${found || 0} 次发现  ·  ${(duration / 1000).toFixed(1)} 秒${assisted ? '  ·  辅助练习' : ''}`, 34, y + 46, 10, assisted ? '#A87950' : '#8586A6', 205);
+        this.text(`${found || 0} 次发现  ·  ${(duration / 1000).toFixed(1)} 秒${assisted ? '  ·  辅助练习' : ''}`, 34, y + 46, 10, assisted ? '#A87950' : '#6B6E8F', 205);
         this.text(`${score} 分`, 267, y + 28, 15, '#6254D9', 70, 700, 'right');
         this.button('详情', 278, y + 34, 61, 25, () => a.openRecordDetail(row.id), true, true);
       });
     }
-    this.text(`第 ${a.recordPage + 1} 页`, 20, 637, 10, '#8586A6', 100);
+    this.text(`第 ${a.recordPage + 1} 页`, 20, 637, 10, '#6B6E8F', 100);
     this.button('上一页', 20, 650, 100, 38, () => a.pageRecords(-1), a.recordPage > 0, true);
     this.button('下一页', 137, 650, 100, 38, () => a.pageRecords(1), !!a.recordData.hasNext, true);
     this.button('返回', 255, 650, 100, 38, () => a.backRecords(), true, true);
@@ -488,10 +494,10 @@ class Renderer {
     this.text('成绩详情', 20, 101, 25, '#292653', 335, 700);
     this.pill(mode, 20, 121, 92);
     this.card(20, 165, 335, 170);
-    this.text('本局得分', 38, 195, 11, '#8586A6', 120);
+    this.text('本局得分', 38, 195, 11, '#6B6E8F', 120);
     this.text(`${result.score || 0}`, 38, 255, 48, '#6254D9', 250, 700);
     this.text(`${result.found || 0} 次发现`, 38, 286, 13, '#526258', 120);
-    this.text(`最高连击 ${result.maxCombo || 0}`, 190, 286, 12, '#8586A6', 140);
+    this.text(`最高连击 ${result.maxCombo || 0}`, 190, 286, 12, '#6B6E8F', 140);
     const rows = [
       ['挑战日期', row.date || '未知'],
       ['开始时间', start ? new Date(start).toLocaleString() : '未知'],
@@ -503,7 +509,7 @@ class Renderer {
     ];
     rows.forEach((item, i) => {
       const y = 371 + i * 35;
-      this.text(item[0], 24, y, 11, '#8586A6', 95);
+      this.text(item[0], 24, y, 11, '#6B6E8F', 95);
       this.text(item[1], 128, y, 11, '#39365F', 220, 500);
     });
     this.button('删除这条成绩', 20, 630, 160, 45, () => a.deleteRecord(row.id), true, true);
@@ -513,16 +519,16 @@ class Renderer {
   drawProgression(a) {
     const p = a.board.storage.progression.snapshot();
     this.text('成长中心', 20, 101, 25, '#292653', 335, 700);
-    this.text('每一局都能积累经验与积分', 20, 124, 11, '#8586A6', 335);
+    this.text('每一局都能积累经验与积分', 20, 124, 11, '#6B6E8F', 335);
     this.card(20, 146, 335, 112);
     this.rounded(36, 166, 62, 62, 18, '#E7F0E9');
     this.text(`Lv.${p.level}`, 67, 203, 17, '#6254D9', 55, 700, 'center');
     this.text(`等级 ${p.level}`, 115, 180, 15, '#302D5B', 180, 700);
-    this.text(`${p.xp} / ${p.xpNeeded} EXP`, 115, 201, 11, '#8586A6', 180);
+    this.text(`${p.xp} / ${p.xpNeeded} EXP`, 115, 201, 11, '#6B6E8F', 180);
     this.rounded(115, 214, 214, 9, 5, '#E4E5F3');
     this.rounded(115, 214, 214 * Math.min(1, p.xp / p.xpNeeded), 9, 5, '#21AFA5');
     this.text(`${p.points} 积分`, 329, 180, 13, '#E58B45', 75, 700, 'right');
-    this.text(`累计完成 ${p.rounds} 局 · 最高连击 ${p.bestCombo}`, 36, 244, 10, '#8586A6', 295);
+    this.text(`累计完成 ${p.rounds} 局 · 最高连击 ${p.bestCombo}`, 36, 244, 10, '#6B6E8F', 295);
     this.text(p.currentTitle ? `当前称号：${p.currentTitle.name}` : '称号尚未解锁 · 完成成就可获得专属身份', 36, 257, 9, '#6254D9', 295, 600);
 
     this.text('闯关章节',20,280,15,'#302D5B',180,700);
@@ -532,14 +538,14 @@ class Renderer {
       this.text(`第 ${ch+1} 章`,x+9,312,11,'#39365F',48,600);
       this.text(`${stars}/45 星`,x+96,312,10,'#E58B45',55,600,'right');
     }
-    this.text(`已推进至第 ${Math.min(45,(p.levelUnlocked||0)+1)} / 45 关`,20,337,10,'#8586A6',335);
+    this.text(`已推进至第 ${Math.min(45,(p.levelUnlocked||0)+1)} / 45 关`,20,337,10,'#6B6E8F',335);
     this.text('每日任务',20,365,15,'#302D5B',180,700);
     this.button('签到 / 周任务',230,345,125,29,()=>a.openRetention(),true,true);
     p.tasks.forEach((task,i)=>{
       const y=376+i*52;
       this.card(20,y,335,46,'#FFFFFF');
       this.text(task.title,34,y+19,12,'#39365F',210,600);
-      this.text(`${task.value}/${task.target}`,34,y+36,10,'#8586A6',80);
+      this.text(`${task.value}/${task.target}`,34,y+36,10,'#6B6E8F',80);
       this.text(task.complete?'已领取':`+${task.reward}`,337,y+28,11,task.complete?'#21AFA5':'#E58B45',65,700,'right');
     });
     this.text('成就',20,548,15,'#302D5B',180,700);
@@ -547,10 +553,10 @@ class Renderer {
     visible.forEach((item,i)=>{
       const col=i%2,row=Math.floor(i/2),x=20+col*171,y=558+row*45;
       this.rounded(x,y,164,39,10,item.unlocked?'#EAF3EC':'#F5F7F4');
-      this.text(item.unlocked?'已解锁':`${item.value}/${item.target}`,x+8,y+14,9,item.unlocked?'#6254D9':'#8586A6',55,600);
+      this.text(item.unlocked?'已解锁':`${item.value}/${item.target}`,x+8,y+14,9,item.unlocked?'#6254D9':'#6B6E8F',55,600);
       this.text(item.title,x+8,y+30,11,'#39365F',145,600);
     });
-    this.text(`已解锁 ${p.unlocked.length}/${p.achievements.length} 项成就 · 已使用道具 ${p.itemsUsed||0} 次`,20,655,9,'#8586A6',335);
+    this.text(`已解锁 ${p.unlocked.length}/${p.achievements.length} 项成就 · 已使用道具 ${p.itemsUsed||0} 次`,20,655,9,'#6B6E8F',335);
     const titleLabel = p.currentTitle ? `称号：${p.currentTitle.name}` : '尚未佩戴称号';
     this.text(titleLabel, 20, 671, 10, '#6254D9', 335, 600);
     this.button('成就图鉴', 20, 681, 66, 36, () => a.openAchievementGallery(), true, true);
@@ -564,11 +570,11 @@ class Renderer {
   drawRetention(a) {
     const p=a.board.storage.progression.snapshot(),c=p.checkin||{},w=p.weekly||{};
     this.text('每日签到 · 每周目标',20,101,24,'#292653',335,700);
-    this.text('签到与每日挑战分开计算，奖励按本地 UTC+8 日期结算',20,125,10,'#8586A6',335);
+    this.text('签到与每日挑战分开计算，奖励按本地 UTC+8 日期结算',20,125,10,'#6B6E8F',335);
     this.card(20,145,335,132,'#F5F2FF');
     this.text('连续签到',36,172,13,'#6254D9',120,700);
     this.text(`${c.streak||0} 天`,36,220,31,'#302D5B',150,700);
-    this.text(`历史最佳 ${c.bestStreak||0} 天`,180,173,10,'#8586A6',150);
+    this.text(`历史最佳 ${c.bestStreak||0} 天`,180,173,10,'#6B6E8F',150);
     this.text('每日签到 +20 积分 / +10 EXP',180,195,10,'#6254D9',160);
     this.button(c.checked?'今日已签到':'立即签到',180,215,145,39,()=>a.checkIn(),!c.checked,true);
     this.text('连续签到里程碑',20,310,15,'#302D5B',180,700);
@@ -579,15 +585,15 @@ class Renderer {
       this.text(done?'已领取':`+${m.r}`,x+39,363,10,done?'#279B68':'#E58B45',70,600,'center');
     });
     this.text('本周任务',20,405,15,'#302D5B',180,700);
-    this.text(`周周期起始 ${w.key||''}`,355,405,9,'#8586A6',160,400,'right');
+    this.text(`周周期起始 ${w.key||''}`,355,405,9,'#6B6E8F',160,400,'right');
     (w.tasks||[]).forEach((t,i)=>{
       const y=417+i*70;this.card(20,y,335,62);
       this.text(t.title,33,y+21,11,'#39365F',215,600);
-      this.text(`${t.value}/${t.target} · 奖励 ${t.reward} 积分`,33,y+43,10,'#8586A6',210);
+      this.text(`${t.value}/${t.target} · 奖励 ${t.reward} 积分`,33,y+43,10,'#6B6E8F',210);
       this.rounded(33,y+51,190,5,3,'#E8E7F2');this.rounded(33,y+51,190*(t.value/t.target),5,3,'#8171E8');
       this.button(t.claimed?'已领取':t.complete?'领取奖励':`+${t.reward}`,245,y+15,94,35,()=>a.claimWeekly(t.id),t.complete&&!t.claimed,true);
     });
-    this.text('周任务每周一 00:00（UTC+8）刷新；未领取奖励不会结转。',20,641,9,'#8586A6',335);
+    this.text('周任务每周一 00:00（UTC+8）刷新；未领取奖励不会结转。',20,641,9,'#6B6E8F',335);
     this.button('返回成长中心',20,665,155,42,()=>{a.screen='progression';a.draw()},true,true);
     this.button('返回首页',190,665,165,42,()=>{a.screen='menu';a.draw()},true,true);
   }
@@ -626,15 +632,15 @@ class Renderer {
     this.text(`当前积分 ${p.points}`, 341, 131, 10, '#E58B45', 125, 600, 'right');
     categories.forEach((item, i) => {
       const col = i % 4, row = Math.floor(i / 4);
-      const x = 20 + col * 85, y = 157 + row * 34;
+      const x = 20 + col * 85, y = 154 + row * 40;
       const active = category === item.id;
-      this.rounded(x, y, 79, 27, 9, active ? '#6254D9' : '#FFFFFF', active ? '#6254D9' : '#E2E2F2');
-      this.text(item.label, x + 39.5, y + 18, 9, active ? '#FFFFFF' : '#65658B', 69, 700, 'center');
-      this.buttons.push({x, y, w:79, h:27, action:() => { a.achievementCategory=item.id; a.achievementPage=0; a.draw(); }});
+      this.rounded(x, y + 6, 79, 27, 9, active ? '#6254D9' : '#FFFFFF', active ? '#6254D9' : '#E2E2F2');
+      this.text(item.label, x + 39.5, y + 24, 9, active ? '#FFFFFF' : '#65658B', 69, 700, 'center');
+      this.buttons.push({x, y, w:79, h:40, action:() => { a.achievementCategory=item.id; a.achievementPage=0; a.draw(); }});
     });
     const visible = all.slice(page * pageSize, page * pageSize + pageSize);
     visible.forEach((item, i) => {
-      const y = 235 + i * 79;
+      const y = 242 + i * 79;
       const done = item.unlocked;
       this.rounded(20, y, 335, 70, 13, done ? '#F0F8F3' : '#FFFFFF', done ? '#CFE8D8' : '#E4E5F2');
       this.rounded(31, y + 13, 42, 42, 12, done ? '#D9F0E2' : '#F0EEFA');
@@ -648,8 +654,8 @@ class Renderer {
       this.rounded(barX, barY-7, barW, 5, 3, '#E8E7F2');
       this.rounded(barX, barY-7, barW * (done ? 1 : Math.min(1, item.value / item.target)), 5, 3, done ? '#35B67A' : '#8171E8');
     });
-    if (!visible.length) this.text('该分类暂无成就', 187, 390, 13, '#8586A6', 250, 600, 'center');
-    this.text(`第 ${page + 1}/${pages} 页 · ${all.length} 项成就`, 187, 641, 10, '#8586A6', 200, 500, 'center');
+    if (!visible.length) this.text('该分类暂无成就', 187, 390, 13, '#6B6E8F', 250, 600, 'center');
+    this.text(`第 ${page + 1}/${pages} 页 · ${all.length} 项成就`, 187, 641, 10, '#6B6E8F', 200, 500, 'center');
     this.button('上一页', 20, 655, 96, 39, () => { a.achievementPage=Math.max(0,page-1); a.draw(); }, page > 0, true);
     this.button('返回成长中心', 126, 655, 123, 39, () => a.closeAchievementGallery(), true, true);
     this.button('下一页', 259, 655, 96, 39, () => { a.achievementPage=Math.min(pages-1,page+1); a.draw(); }, page < pages-1, true);
@@ -660,11 +666,11 @@ class Renderer {
     const titles = p.titles || [];
     const unlocked = titles.filter(t => t.unlocked);
     this.text('称号馆', 20, 101, 25, '#292653', 335, 700);
-    this.text(`已获得 ${unlocked.length}/${titles.length} 个称号`, 20, 126, 11, '#8586A6', 335);
+    this.text(`已获得 ${unlocked.length}/${titles.length} 个称号`, 20, 126, 11, '#6B6E8F', 335);
     this.card(20, 145, 335, 62, '#F3F0FF');
-    this.text('当前佩戴', 34, 169, 10, '#8586A6', 90);
+    this.text('当前佩戴', 34, 169, 10, '#6B6E8F', 90);
     this.text(p.currentTitle ? p.currentTitle.name : '暂无称号', 34, 192, 17, '#6254D9', 230, 700);
-    this.text(p.currentTitle ? ProgressionRarity(p.currentTitle.rarity).label : '完成成就解锁专属称号', 337, 187, 10, '#8586A6', 105, 500, 'right');
+    this.text(p.currentTitle ? ProgressionRarity(p.currentTitle.rarity).label : '完成成就解锁专属称号', 337, 187, 10, '#6B6E8F', 105, 500, 'right');
     titles.forEach((item, i) => {
       const y = 220 + i * 57;
       const rarity = ProgressionRarity(item.rarity);
@@ -672,7 +678,7 @@ class Renderer {
       this.rounded(20, y, 335, 49, 11, item.unlocked ? rarity.bg : '#F5F6FA', item.unlocked ? rarity.color : '#E4E5F2');
       this.text(item.unlocked ? '★' : '◇', 36, y + 30, 18, item.unlocked ? rarity.color : '#A5A8B8', 24, 700, 'center');
       this.text(item.name, 58, y + 21, 12, item.unlocked ? '#302D5B' : '#9296A7', 155, 700);
-      this.text(`${rarity.label} · ${item.desc}`, 58, y + 37, 9, '#8586A6', 190);
+      this.text(`${rarity.label} · ${item.desc}`, 58, y + 37, 9, '#6B6E8F', 190);
       if (item.unlocked) {
         this.button(active ? '已佩戴' : '佩戴', 269, y + 9, 72, 31, () => a.equipTitle(active ? '' : item.id), !active, true);
       } else {
@@ -689,11 +695,11 @@ class Renderer {
     this.text(`可用积分：${p.points}`,20,126,12,'#E58B45',335,600);
     this.text('消耗品',20,166,16,'#302D5B',180,700);
     const items=[['hint','提示道具','标记当前目标',30],['freeze','时间冻结','限时模式延长 5 秒',45],['shield','错误保护','抵消下一次错误',40]];
-    items.forEach((it,i)=>{const y=180+i*82;this.card(20,y,335,70);this.text(it[1],34,y+25,14,'#39365F',170,700);this.text(`${it[2]} · 库存 ${p.inventory[it[0]]||0}`,34,y+47,10,'#8586A6',210);this.button(`兑换 ${it[3]}`,247,y+14,92,42,()=>a.buyShop(it[0]),true,true)});
+    items.forEach((it,i)=>{const y=180+i*82;this.card(20,y,335,70);this.text(it[1],34,y+25,14,'#39365F',170,700);this.text(`${it[2]} · 库存 ${p.inventory[it[0]]||0}`,34,y+47,10,'#6B6E8F',210);this.button(`兑换 ${it[3]}`,247,y+14,92,42,()=>a.buyShop(it[0]),true,true)});
     this.text('棋盘主题',20,449,16,'#302D5B',180,700);
     const themes=[['mint','极光','免费','#D8F7F1','#2AAE9C'],['sand','熔岩','120 积分','#FFE0D1','#F07855'],['sky','星云','120 积分','#E3DEFF','#7664E8']];
     themes.forEach((it,i)=>{const x=20+i*114,owned=p.themes.includes(it[0]);this.rounded(x,466,105,82,12,it[3]);this.rounded(x+7,473,91,5,3,it[4]);this.text(it[1],x+52,492,13,it[4],90,700,'center');this.text(owned?(p.theme===it[0]?'使用中':'已拥有'):it[2],x+52,514,10,'#656A8D',90,600,'center');this.button(owned?(p.theme===it[0]?'已装备':'装备'):it[2],x,558,105,35,()=>owned?a.equipTheme(it[0]):a.buyShop(it[0]),owned||p.points>=120,true)});
-    this.text('道具仅影响本机单局体验；使用过道具的成绩会标记为辅助成绩，不进入共享排行榜。',20,623,10,'#8586A6',335);
+    this.text('道具仅影响本机单局体验；使用过道具的成绩会标记为辅助成绩，不进入共享排行榜。',20,623,10,'#6B6E8F',335);
     if(a.message)this.text(a.message,187.5,652,11,'#21AFA5',335,500,'center');
     this.button('返回',255,674,100,40,()=>{a.screen=a.returnScreen;a.message='';a.draw()},true,true);
   }
@@ -701,7 +707,7 @@ class Renderer {
   drawBoard(a) {
     this.text(a.board.enabled ? '排行榜' : '本机挑战记录', 20, 101, 25, '#292653', 335, 700);
     this.text(a.board.enabled ? '看看自己在挑战中的表现' : '本机记录 · 非跨设备排名',
-      20, 124, 11, '#8586A6', 335);
+      20, 124, 11, '#6B6E8F', 335);
     const labels = ['经典', '闯关', '每日'];
     labels.forEach((label, i) => {
       const x = 20 + i * 114;
@@ -709,16 +715,16 @@ class Renderer {
       this.button(label, x, 146, 107, 39, () => a.changeBoard(['classic', 'levels', 'daily'][i]),
         !a.busy, !active);
     });
-    if (a.rankMode === 'daily') this.text(`挑战日期：${a.rankDate}`, 20, 211, 11, '#8586A6', 335);
+    if (a.rankMode === 'daily') this.text(`挑战日期：${a.rankDate}`, 20, 211, 11, '#6B6E8F', 335);
     this.card(20, 226, 335, 350);
-    this.text('排名', 38, 256, 11, '#8586A6', 55, 600);
-    this.text('玩家', 91, 256, 11, '#8586A6', 150, 600);
-    this.text('成绩', 318, 256, 11, '#8586A6', 55, 600, 'right');
+    this.text('排名', 38, 256, 11, '#6B6E8F', 55, 600);
+    this.text('玩家', 91, 256, 11, '#6B6E8F', 150, 600);
+    this.text('成绩', 318, 256, 11, '#6B6E8F', 55, 600, 'right');
     if (a.rankState === 'loading') {
       this.text('正在读取成绩…', 187.5, 393, 15, '#7B8980', 280, 500, 'center');
     } else if (a.rankState === 'error') {
       this.text('读取失败', 187.5, 355, 19, '#A45E48', 280, 700, 'center');
-      this.text(a.rankError || '请稍后重试', 187.5, 382, 11, '#8586A6', 280, 400, 'center');
+      this.text(a.rankError || '请稍后重试', 187.5, 382, 11, '#6B6E8F', 280, 400, 'center');
       this.button('重试', 112, 415, 150, 42, () => a.loadBoard(), !a.busy);
     } else {
       const rows = a.rankData.rows || [];
@@ -738,13 +744,13 @@ class Renderer {
         : '我的成绩：暂无已提交记录', 38, 551, 11, '#78867D', 295);
     }
     this.text(`第 ${a.rankPage + 1} 页 · ${a.board.enabled ? '最多展示前 20 名' : '本机历史记录'}`,
-      20, 600, 10, '#8586A6', 335);
+      20, 600, 10, '#6B6E8F', 335);
     this.button('上一页', 20, 615, 100, 39, () => a.page(-1), !a.busy && a.rankPage > 0, true);
     this.button('刷新', 137, 615, 100, 39, () => a.loadBoard(), !a.busy, true);
     this.button('下一页', 255, 615, 100, 39, () => a.page(1), !a.busy && !!a.rankData.hasNext, true);
     this.button('返回', 20, 668, 160, 42, () => a.backBoard(), true, true);
     this.button('删除我的记录', 195, 668, 160, 42, () => a.deleteMine(), !a.busy, true);
-    if (a.message) this.text(a.message, 187.5, 730, 10, '#8586A6', 330, 400, 'center');
+    if (a.message) this.text(a.message, 187.5, 730, 10, '#6B6E8F', 330, 400, 'center');
   }
 
   touch(event) {
@@ -752,8 +758,27 @@ class Renderer {
     if (!touch) return;
     const x = (touch.clientX - this.x) / this.scale;
     const y = (touch.clientY - this.y) / this.scale;
+    // Board taps resolve to the nearest cell center (gaps included); the
+    // shape silhouette is draw-only. Board bbox is expanded by half a gap.
+    const boardButtons = this.buttons.filter(b => b.board);
+    if (boardButtons.length) {
+      const pad = 6;
+      const minX = Math.min(...boardButtons.map(b => b.x)) - pad;
+      const maxX = Math.max(...boardButtons.map(b => b.x + b.w)) + pad;
+      const minY = Math.min(...boardButtons.map(b => b.y)) - pad;
+      const maxY = Math.max(...boardButtons.map(b => b.y + b.h)) + pad;
+      if (x >= minX && x < maxX && y >= minY && y < maxY) {
+        let nearest = boardButtons[0], bestDist = Infinity;
+        for (const b of boardButtons) {
+          const d = (b.cx - x) * (b.cx - x) + (b.cy - y) * (b.cy - y);
+          if (d < bestDist) { bestDist = d; nearest = b; }
+        }
+        nearest.action();
+        return;
+      }
+    }
     const target = this.buttons.find(b =>
-      b.contains ? b.contains(x,y) : x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h
+      !b.board && (b.contains ? b.contains(x,y) : x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)
     );
     if (target) target.action();
   }
