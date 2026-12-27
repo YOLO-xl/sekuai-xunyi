@@ -1,6 +1,7 @@
 const {Engine,day}=require('./engine');
 const {createResult}=require('./result');
 const Telemetry=require('./telemetry');
+const {buildSharePayload,parseChallenge}=require('./share');
 const Renderer=require('./renderer'),Reward=require('./ad'),Board=require('./board');
 module.exports=function createApp(wx,config,clock,scheduler){
  const a={engine:new Engine(),config,board:new Board(wx,config),reward:new Reward(wx,config.adUnitId),screen:'menu',busy:false,token:null,message:'',pendingResult:false,currentResult:null,roundStartedAt:0,hidden:false,frame:null,version:0,rankMode:'classic',rankDate:day(),rankPage:0,rankState:'empty',rankData:{rows:[],mine:null},rankVersion:0,recordMode:'',recordPage:0,recordData:{rows:[],total:0,page:0,hasNext:false},selectedRecord:null,newRecord:false,bestBefore:0,returnScreen:'menu',diagnostics:[],newAchievements:[],lastEndReason:'',now:clock||(()=>Date.now())};
@@ -97,7 +98,14 @@ module.exports=function createApp(wx,config,clock,scheduler){
  a.closeTitleGallery=()=>{a.screen='progression';a.draw()};
  a.equipTitle=id=>{const ok=a.board.storage.progression.equipTitle(id);a.message=ok?(id?'称号已佩戴':'已取消称号'):'该称号尚未解锁';a.draw()};
  a.help=()=>wx.showModal({title:'寻异 · 玩法与隐私',content:'找出颜色不同的方块。部分轮次会出现双目标或相近颜色干扰项，请按屏幕提示判断。闯关共 45 关、三章，每关可获 1–3 星；每日按 UTC+8 同题。限时模式退后台仍计时。\n默认仅本机保存历史；配置云环境后，开局/查榜会调用云函数并取得微信身份用于去重。只有主动确认后才公开昵称与成绩，可在榜单页删除。\n默认关闭广告和开发模拟。无虚假用户或微信好友榜。',showCancel:false});
- wx.onTouchStart(e=>{if(!a.hidden)a.renderer.touch(e)});wx.onHide(()=>{a.hidden=true;a.stop()});wx.onShow(()=>{a.hidden=false;a.stop();a.loop()});if(wx.onWindowResize)wx.onWindowResize(()=>{a.renderer.resize(info());a.draw()});
+ a.sharePayload=()=>buildSharePayload({mode:a.engine.mode,score:a.engine.score,found:a.engine.found});
+ a.share=()=>{a.telemetry.track('share_click',a.engine.mode||'');if(wx.shareAppMessage)wx.shareAppMessage(a.sharePayload())};
+ a.applyChallenge=query=>{const c=parseChallenge(query);if(!c)return false;a.challenge=c;a.telemetry.track('share_open',c.mode);a.message=c.score>0?`好友在${c.label}得了 ${c.score} 分，来挑战他`:'好友邀请你来找不同';return true};
+ try{if(wx.showShareMenu)wx.showShareMenu({menus:['shareAppMessage','shareTimeline']})}catch(_){}
+ if(wx.onShareAppMessage)wx.onShareAppMessage(()=>a.sharePayload());
+ if(wx.onShareTimeline)wx.onShareTimeline(()=>{const p=a.sharePayload();return{title:p.title,query:p.query}});
+ try{if(wx.getLaunchOptionsSync)a.applyChallenge((wx.getLaunchOptionsSync()||{}).query)}catch(_){}
+ wx.onTouchStart(e=>{if(!a.hidden)a.renderer.touch(e)});wx.onHide(()=>{a.hidden=true;a.stop()});wx.onShow(options=>{a.hidden=false;if(options&&options.query)a.applyChallenge(options.query);a.stop();a.loop()});if(wx.onWindowResize)wx.onWindowResize(()=>{a.renderer.resize(info());a.draw()});
  if(a.renderer.canvas.createImage){const image=a.renderer.canvas.createImage();image.onload=()=>{a.icon=image;a.draw()};image.src='assets/icon.jpg'}
  a.draw();return a;
 };

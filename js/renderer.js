@@ -126,7 +126,7 @@ class Renderer {
     this.text('色块寻异', 68, 23, 17, '#25234F', 190, 700);
     this.text(subtitle || 'COLOR FINDER', 68, 40, 9, '#77799D', 190, 700);
     this.rounded(314, 12, 41, 25, 12, '#FFFFFF', '#E3E2F8');
-    this.text('V2.8.1', 334.5, 29, 7, '#6659C9', 37, 700, 'center');
+    this.text('V1.2', 334.5, 29, 7, '#6659C9', 37, 700, 'center');
   }
 
   draw(a) {
@@ -155,6 +155,7 @@ class Renderer {
   }
 
   drawMenu(a) {
+    if (a.challenge && a.message) this.text(a.message, 20, 78, 12, '#C14E91', 335, 700);
     this.text('发现不同，', 20, 112, 30, '#292653', 335, 700);
     this.text('点亮你的观察力。', 20, 150, 30, '#5A4AC7', 335, 700);
     this.text('在缤纷色块中，找到那个不一样的答案。', 20, 179, 13, '#777B9D', 335);
@@ -195,6 +196,7 @@ class Renderer {
       this.pill(m.tag, 279, y + 19, 62, m.color, m.accent);
       this.buttons.push({ x: 20, y, w: 335, h: 64, action: () => a.start(m.mode) });
     });
+    this.buttons.push({ x: 20, y: 204, w: 335, h: 105, action: () => a.start('daily') });
     this.pill('更多玩法', 278, 329, 77, '#E5E2FF', '#6254C8');
     this.buttons.push({ x: 270, y: 321, w: 85, h: 32, action: () => a.openModes() });
     this.button('排行榜', 20, 608, 78, 43, () => a.openBoard(), !a.busy, true);
@@ -343,9 +345,11 @@ class Renderer {
     this.button('返回首页', 195, 435, 160, 48, () => a.home(), !a.busy, true);
     this.button(e.itemAssisted?'道具辅助局 · 不参与共享榜单':a.board.enabled ? '确认昵称并提交个人最佳' : '本机记录 · 未开启云端榜单',
       20, 500, 335, 47, () => a.submit(), !a.busy && !!a.token && e.rankable(), true);
-    this.button('查看排行榜 / 本机记录', 20, 561, 160, 47,
-      () => a.openBoard(e.mode), !a.busy);
-    this.button('个人成绩', 195, 561, 160, 47,
+    this.button('排行榜', 20, 561, 100, 47,
+      () => a.openBoard(e.mode), !a.busy, true);
+    this.button('分享挑战好友', 130, 561, 125, 47,
+      () => a.share(), !a.busy);
+    this.button('个人成绩', 265, 561, 90, 47,
       () => a.openRecords('result'), !a.busy, true);
     const earned = a.newAchievements || [];
     if (earned.length) {

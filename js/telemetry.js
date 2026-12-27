@@ -4,7 +4,7 @@ class Telemetry{
  constructor(wx,now=()=>Date.now()){this.wx=wx;this.now=now;}
  read(){try{const x=this.wx.getStorageSync(KEY);return x&&x.version===1?x:{version:1,days:{},events:{}}}catch(_){return{version:1,days:{},events:{}}}}
  track(name,mode=''){
-  if(!/^(app_open|game_start|game_complete|game_fail|game_quit|item_use|daily_start)$/.test(name))return false;
+  if(!/^(app_open|game_start|game_complete|game_fail|game_quit|item_use|daily_start|share_click|share_open)$/.test(name))return false;
   const s=this.read(),date=new Date(this.now()+28800000).toISOString().slice(0,10);
   s.days[date]=(s.days[date]||0)+1;s.events[name]=(s.events[name]||0)+1;
   if(mode){const key=`${name}:${mode}`;s.events[key]=(s.events[key]||0)+1;}
