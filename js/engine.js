@@ -39,7 +39,7 @@ class Engine{
   // Saturated candy/neon palette: each round remains a single-hue visual
   // discrimination task, while stronger chroma makes the board feel vivid.
   const hue=Math.floor(this.rng()*360),saturation=68+Math.floor(this.rng()*15),light=39+Math.floor(this.rng()*11),count=this.size*this.size;
-  this.roundType=this.mode==='shape'?'normal':level?level.rule:(this.roundIndex>0&&this.roundIndex%6===3?'decoy':this.roundIndex>0&&this.roundIndex%6===5?'double':'normal');
+  this.roundType=this.mode==='shape'?'normal':level?level.rule:(this.roundIndex===0?'normal':(()=>{const r=this.rng();return r<0.18?'decoy':r<0.36?'double':'normal'})());
   const chapter=level?Math.floor(this.levelIndex/15):2;
   const availableLayouts=this.size<3?['classic']:chapter===0?['classic','wide','staggered']:chapter===1?['classic','wide','staggered','diamond']:BoardLayout.TYPES;
   const candidates=availableLayouts.filter(type=>type!==this.previousLayoutType);
@@ -52,7 +52,7 @@ class Engine{
   } else if(this.roundType==='decoy'){
    this.decoy=Math.floor(this.rng()*count);while(this.decoy===this.odd)this.decoy=Math.floor(this.rng()*count);
   }
-  this.ruleType=(this.mode==='chaos'||this.mode==='shape')?(this.mode==='shape'?'shape':['color','shape','size'][this.roundIndex%3]):'color';
+  this.ruleType=(this.mode==='chaos'||this.mode==='shape')?(this.mode==='shape'?'shape':['color','shape','size'][Math.floor(this.rng()*3)]):'color';
   // Cycle the common tile silhouette across ordinary rounds. Color remains
   // the only answer dimension in classic modes, while the board no longer
   // looks like a square-only game. Shape mode uses the same base silhouette
@@ -96,6 +96,7 @@ class Engine{
  choose(i,now,wallNow=Date.now()){
   if(!this.tick(now,wallNow)||!Number.isInteger(i)||i<0||i>=this.colors.length)return false;
   if(this.mode==='memory'&&this.phase!=='find')return false;
+  if(this.selectedTargets&&this.selectedTargets.includes(i))return true; // already-found tile: no penalty
   if(this.targets.includes(i)){
    this.found++;this.combo++;this.maxCombo=Math.max(this.maxCombo,this.combo);
    const base=this.mode==='classic'?1:1;this.score+=Math.round(base*this.multiplier(this.combo));
@@ -115,7 +116,7 @@ class Engine{
  }
  canContinue(){return this.mode==='levels'&&this.failed&&!this.running&&!this.continued&&!this.rankLocked&&this.levelIndex<45}
  continue(){if(!this.canContinue())return false;this.assisted=this.continued=true;this.continueCount++;this.failed=false;this.endReason=null;this.endedAt=null;this.duration=0;this.levelLives=1;this.lives=1;this.combo=0;this.running=true;return true}
- useItem(type,now=0){if(this.mode==='levels'&&type==='freeze')return false;if(!['hint','freeze','shield'].includes(type)||this.itemsUsed[type]>=2)return false;this.itemAssisted=true;if(type==='hint'){this.effects.hint=this.targets[0];this.itemsUsed.hint++;return true;}if(type==='freeze'&&this.mode!=='levels'){this.deadline+=5000;this.freezeUntil=now+5000;this.itemsUsed.freeze++;return true;}if(type==='shield'){this.effects.shield=true;this.itemsUsed.shield++;return true;}return false}
+ useItem(type,now=0){if(!this.running||!this.itemsUsed)return false;if(type==='freeze'&&this.mode!=='levels'&&now>=this.deadline)return false;if(this.mode==='levels'&&type==='freeze')return false;if(!['hint','freeze','shield'].includes(type)||this.itemsUsed[type]>=2)return false;this.itemAssisted=true;if(type==='hint'){this.effects.hint=this.targets[0];this.itemsUsed.hint++;return true;}if(type==='freeze'&&this.mode!=='levels'){this.deadline+=5000;this.freezeUntil=now+5000;this.itemsUsed.freeze++;return true;}if(type==='shield'){this.effects.shield=true;this.itemsUsed.shield++;return true;}return false}
  rankable(){return !this.assisted&&!this.itemAssisted&&!this.practice&&!this.running&&this.endReason!==END_REASONS.QUIT}
 }
 module.exports={Engine,day,hash,random,hslHex,END_REASONS};

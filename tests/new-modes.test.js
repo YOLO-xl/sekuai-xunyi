@@ -24,16 +24,18 @@ assert.equal(memory.phase,'find');
 assert(memory.choose(memoryTarget,3400));
 assert.equal(memory.phase,'preview','next round starts a new memory preview');
 
-// Rule chaos cycles through color, shape and size with an explicit visual cue.
+// Rule chaos: ruleType and roundType are independently randomized per round.
 const chaos=new Engine();chaos.start('chaos',0,321,'',0);
-assert.equal(chaos.ruleType,'color');
-chaos.choose(chaos.targets[0],1);
-assert.equal(chaos.ruleType,'shape');
-assert(['circle','diamond'].includes(chaos.tileVariants[chaos.targets[0]].shape));
-assert(chaos.colors.every(color=>color===chaos.colors[0]));
-chaos.choose(chaos.targets[0],2);
-assert.equal(chaos.ruleType,'size');
-assert.equal(chaos.tileVariants[chaos.targets[0]].scale,.62);
+const seenRules=new Set();
+for(let r=0;r<30;r++){
+  assert(['color','shape','size'].includes(chaos.ruleType));
+  seenRules.add(chaos.ruleType);
+  if(chaos.ruleType!=='color')assert(chaos.colors.every(color=>color===chaos.colors[0]));
+  if(chaos.ruleType==='size')assert.equal(chaos.tileVariants[chaos.targets[0]].scale,.62);
+  if(chaos.ruleType==='shape')assert.equal(chaos.tileVariants[chaos.targets[0]].shape,'diamond');
+  [...chaos.targets].forEach(t=>chaos.choose(t,r*10+1));
+}
+assert.equal(seenRules.size,3);
 
 // New modes use the standard local result/history pipeline.
 speed.finish('timeout',16000);

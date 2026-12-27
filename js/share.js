@@ -6,18 +6,24 @@ function buildSharePayload(state) {
   const mode = MODE_LABELS[state && state.mode] ? state.mode : 'classic';
   const score = Math.max(0, Math.floor(Number(state && state.score) || 0));
   const found = Math.max(0, Math.floor(Number(state && state.found) || 0));
-  const date = mode === 'daily' && /^\d{4}-\d{2}-\d{2}$/.test(String(state && state.date || '')) ? state.date : '';
+  const date = mode === 'daily' && validDate(String(state && state.date || '')) ? state.date : '';
   const title = score > 0
     ? `我在《色块寻异》${MODE_LABELS[mode]}找到 ${found} 块、得了 ${score} 分，你能超过我吗？`
     : '《色块寻异》：在一堆色块里，找出不一样的那一块';
   return { title, query: `from=share&mode=${mode}&score=${score}&found=${found}${date ? `&date=${date}` : ''}` };
 }
+const SCORE_CAPS = { classic: 200, daily: 300, speed: 120, memory: 120, chaos: 200, shape: 200, levels: 720 };
+function validDate(d) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(d + 'T00:00:00Z');
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d;
+}
 function parseChallenge(query, today) {
   if (!query || query.from !== 'share') return null;
   const mode = MODE_LABELS[query.mode] ? query.mode : 'classic';
-  const score = Math.max(0, Math.floor(Number(query.score) || 0));
-  const found = Math.max(0, Math.floor(Number(query.found) || 0));
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(query.date || '')) ? query.date : '';
+  const score = Math.min(SCORE_CAPS[mode], Math.max(0, Math.floor(Number(query.score) || 0)));
+  const found = Math.min(200, Math.max(0, Math.floor(Number(query.found) || 0)));
+  const date = validDate(String(query.date || '')) ? query.date : '';
   const expired = mode === 'daily' && !!date && !!today && date !== today;
   return { mode, score, found, date, expired, label: MODE_LABELS[mode] };
 }

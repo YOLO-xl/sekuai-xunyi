@@ -77,11 +77,12 @@ class Storage {
   // Daily anti-farming: the first daily round started each day is the
   // official one; later same-day rounds are practice and never rank.
   claimDailyOfficial(date) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return true;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !Number.isFinite(Date.parse(date + 'T00:00:00Z'))
+      || new Date(Date.parse(date + 'T00:00:00Z')).toISOString().slice(0, 10) !== date) return false;
     if (this.read(DAILY_OFFICIAL_KEY, '') === date) return false;
     const played = this.history().some(row => row.mode === 'daily' && row.date === date
       && !(row.status && row.status.practice === true));
-    this.write(DAILY_OFFICIAL_KEY, date);
+    if (!this.write(DAILY_OFFICIAL_KEY, date)) return false; // write failed: practice, never a free official retry
     return !played;
   }
 

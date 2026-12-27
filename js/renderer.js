@@ -6,10 +6,26 @@ const RARITY_META = {common:{label:'普通',color:'#7D8798',bg:'#EEF1F5'},rare:{
 function ProgressionRarity(key){return RARITY_META[key]||RARITY_META.common;}
 
 class Renderer {
-  constructor(canvas, info) {
+  constructor(canvas, info, createCanvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.createCanvas = createCanvas || null;
+    this._bgCache = null; this._snapCache = null; this._histCache = null;
     this.resize(info);
+  }
+  // Per-frame dedupe + short TTL: snapshot()/history() re-read storage and
+  // rebuild 36 achievements; at 60fps that is pure waste. Touch invalidates.
+  snap(a) {
+    const now = Date.now();
+    if (this._snapCache && now - this._snapCache.at < 250) return this._snapCache.value;
+    const value = a.board.storage.progression.snapshot();
+    this._snapCache = { at: now, value }; return value;
+  }
+  histLen(a) {
+    const now = Date.now();
+    if (this._histCache && now - this._histCache.at < 250) return this._histCache.value;
+    let value = 0; try { value = (a.board.storage.history() || []).length; } catch (_) {}
+    this._histCache = { at: now, value }; return value;
   }
 
   resize(info) {
@@ -26,7 +42,7 @@ class Renderer {
     ));
     this.x = safe.left + (safe.right - safe.left - 375 * this.scale) / 2;
     this.y = top;
-    this.buttons = [];
+    this.buttons = []; this._bgCache = null;
     // Capsule (menu button) avoidance: keep the version pill left of it.
     let menu = info.menuButton || null;
     if (!menu) { try { const g = typeof wx !== 'undefined' ? wx : null; if (g && g.getMenuButtonBoundingClientRect) menu = g.getMenuButtonBoundingClientRect(); } catch (_) {} }
@@ -115,6 +131,19 @@ class Renderer {
 
   background() {
     const c = this.ctx;
+    if (this._bgCache && c.drawImage) { c.drawImage(this._bgCache, 0, 0); return; }
+    if (this.createCanvas && c.drawImage) {
+      try {
+        const off = this.createCanvas(); off.width = this.canvas.width; off.height = this.canvas.height;
+        const oc = off.getContext('2d'); const main = this.ctx; this.ctx = oc;
+        this.paintBackground(); this.ctx = main; this._bgCache = off;
+        c.drawImage(off, 0, 0); return;
+      } catch (_) { this.ctx = c; }
+    }
+    this.paintBackground();
+  }
+  paintBackground() {
+    const c = this.ctx;
     this.gradient(0, 0, this.canvas.width, this.canvas.height, '#F4F1FF', '#EAF7FF', true);
     if (c.createRadialGradient) {
       const glow = (x, y, r, a, b) => {
@@ -169,7 +198,7 @@ class Renderer {
   }
 
   drawMenu(a) {
-    const history = (() => { try { return a.board.storage.history() || []; } catch (_) { return []; } })();
+    const history = { length: this.histLen(a) };
     const isNew = history.length === 0;
     if (a.challenge && a.message) {
       this.text(a.message, 20, 74, 12, '#C14E91', 232, 700);
@@ -185,7 +214,7 @@ class Renderer {
     this.rounded(20, 176, 335, 78, 20, '#5144C8');
     this.roundedGradient(20, 176, 335, 78, 20, '#6C55DE', '#238FCB');
     this.pill('DAILY COLOR QUEST', 36, 186, 126, 'rgba(255,255,255,0.2)', '#FFFFFF');
-    const streak = (a.board.storage.progression.snapshot() || {}).dailyStreak || 0;
+    const streak = (this.snap(a) || {}).dailyStreak || 0;
     this.text(streak ? `连续每日挑战 ${streak} 天` : '每日同题 · 45 秒', 36, 232, 15, '#FFFFFF', 200, 700);
     this.text('每天同一道题，和好友比眼力', 36, 248, 10, '#E7E8FF', 215);
     const previews = [
@@ -240,7 +269,7 @@ class Renderer {
   }
 
   drawModes(a) {
-    const p=a.board.storage.progression.snapshot();
+    const p=this.snap(a);
     this.text('特殊玩法',20,103,25,'#292653',335,700);
     this.text('四种规则，四种观察方式；成绩保存在本机。',20,127,11,'#6B6E8F',335);
     const modes=[
@@ -301,23 +330,23 @@ class Renderer {
     const previewing=e.mode==='memory'&&e.phase==='preview';
     const instruction=previewing?'记住棋盘':e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
     this.text(instruction, 187.5, 222, 17, '#302D5B', 335, 700, 'center');
-    const isNewPlayer = (() => { try { return (a.board.storage.history() || []).length === 0; } catch (_) { return false; } })();
+    const isNewPlayer = this.histLen(a) === 0;
     this.text(previewing?'记住每一块的位置，稍后找出变化的那一块':isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='shape'?'颜色相同，注意观察每个图案的轮廓':e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块是相近颜色的干扰项':'仔细观察，点击你认为不同的一格', 187.5, 245, 11, '#6B6E8F', 335, 400, 'center');
 
     // The board is constrained to its own 278×278 viewport. Every grid size
     // (2×2 through 6×6) is fitted inside it, leaving a guaranteed gap above stats.
     const boardTop = 260;
     const boardSize = 278;
-    const theme=a.board&&a.board.storage&&a.board.storage.progression?a.board.storage.progression.snapshot().theme:'mint';
+    const theme=a.board&&a.board.storage&&a.board.storage.progression?this.snap(a).theme:'mint';
     const frame=theme==='sand'?'#FFE3D1':theme==='sky'?'#D8F4FF':'#E3DEFF';
     const cells=BoardLayout.calculate(e.size,e.layoutType||'classic',{x:20,y:boardTop,width:335,height:boardSize,gap:e.size>=6?6:8});
     const minX=Math.min(...cells.map(cell=>cell.x)),minY=Math.min(...cells.map(cell=>cell.y));
     const maxX=Math.max(...cells.map(cell=>cell.x+cell.w)),maxY=Math.max(...cells.map(cell=>cell.y+cell.h));
     if (e.combo >= 5) {
-      const c = this.ctx;
-      if (c.save) { c.save(); c.shadowColor = 'rgba(54,190,220,0.85)'; c.shadowBlur = 16; }
+      // Pre-drawn glow: layered translucent strokes instead of shadowBlur.
+      this.rounded(minX-11,minY-11,maxX-minX+22,maxY-minY+22,23,null,'rgba(54,190,220,0.18)');
+      this.rounded(minX-9,minY-9,maxX-minX+18,maxY-minY+18,21,null,'rgba(54,190,220,0.35)');
       this.rounded(minX-8,minY-8,maxX-minX+16,maxY-minY+16,20,null,'#36BEDC');
-      if (c.restore) { c.shadowBlur = 0; c.restore(); }
     }
     this.rounded(minX-7,minY-7,maxX-minX+14,maxY-minY+14,19,'#C9C5EA');
     this.rounded(minX-5,minY-9,maxX-minX+10,maxY-minY+14,17,frame,'#FFFFFF');
@@ -365,7 +394,7 @@ class Renderer {
     this.text(`倍率 ×${e.multiplier().toString().replace('.5','½')}`, 128, 599, 12, e.combo >= 5 ? '#E58B45' : '#6B6E8F', 80, 700);
     this.text('本轮最高', 230, 576, 10, '#6B6E8F', 100);
     this.text(`${e.maxCombo}`, 230, 599, 17, '#302D5B', 80, 700);
-    const inv=a.board&&a.board.storage&&a.board.storage.progression?a.board.storage.progression.snapshot().inventory:{hint:0,freeze:0,shield:0};
+    const inv=a.board&&a.board.storage&&a.board.storage.progression?this.snap(a).inventory:{hint:0,freeze:0,shield:0};
     this.button(`提示 ${inv.hint||0}`,20,620,101,29,()=>a.useItem('hint'),!a.busy,true);
     this.button(`冻结 ${inv.freeze||0}`,137,620,101,29,()=>a.useItem('freeze'),!a.busy&&e.mode!=='levels',true);
     this.button(`保护 ${inv.shield||0}`,254,620,101,29,()=>a.useItem('shield'),!a.busy,true);
@@ -517,7 +546,7 @@ class Renderer {
   }
 
   drawProgression(a) {
-    const p = a.board.storage.progression.snapshot();
+    const p = this.snap(a);
     this.text('成长中心', 20, 101, 25, '#292653', 335, 700);
     this.text('每一局都能积累经验与积分', 20, 124, 11, '#6B6E8F', 335);
     this.card(20, 146, 335, 112);
@@ -568,7 +597,7 @@ class Renderer {
 
 
   drawRetention(a) {
-    const p=a.board.storage.progression.snapshot(),c=p.checkin||{},w=p.weekly||{};
+    const p=this.snap(a),c=p.checkin||{},w=p.weekly||{};
     this.text('每日签到 · 每周目标',20,101,24,'#292653',335,700);
     this.text('签到与每日挑战分开计算，奖励按本地 UTC+8 日期结算',20,125,10,'#6B6E8F',335);
     this.card(20,145,335,132,'#F5F2FF');
@@ -599,7 +628,7 @@ class Renderer {
   }
 
   drawAchievementGallery(a) {
-    const p = a.board.storage.progression.snapshot();
+    const p = this.snap(a);
     const categories = [
       {id:'all', label:'全部'},
       {id:'rounds', label:'累计成长'},
@@ -662,7 +691,7 @@ class Renderer {
   }
 
   drawTitleGallery(a) {
-    const p = a.board.storage.progression.snapshot();
+    const p = this.snap(a);
     const titles = p.titles || [];
     const unlocked = titles.filter(t => t.unlocked);
     this.text('称号馆', 20, 101, 25, '#292653', 335, 700);
@@ -690,7 +719,7 @@ class Renderer {
   }
 
   drawShop(a) {
-    const p=a.board.storage.progression.snapshot();
+    const p=this.snap(a);
     this.text('道具商店',20,101,25,'#292653',335,700);
     this.text(`可用积分：${p.points}`,20,126,12,'#E58B45',335,600);
     this.text('消耗品',20,166,16,'#302D5B',180,700);
@@ -753,7 +782,7 @@ class Renderer {
     if (a.message) this.text(a.message, 187.5, 730, 10, '#6B6E8F', 330, 400, 'center');
   }
 
-  touch(event) {
+  touch(event) { this._snapCache = null; this._histCache = null;
     const touch = event.touches && event.touches[0];
     if (!touch) return;
     const x = (touch.clientX - this.x) / this.scale;

@@ -12,9 +12,9 @@ assert.equal(e.multiplier(30),4);
 for(let i=0;i<10;i++)e.choose(e.targets[0],i);
 assert.equal(e.combo,10);
 assert.equal(e.score,16,'combo multiplier should apply consistently to score');
-// Reach the decoy round (round index 3).
+// Reach a decoy round (roundType is randomized per round now).
 const d=new Engine();d.start('daily',0,123,'2026-11-10');
-for(let r=0;r<3;r++)d.choose(d.targets[0],r);
+for(let r=0;r<60&&d.roundType!=='decoy';r++){const n=d.roundIndex;while(d.running&&d.roundIndex===n)d.choose(d.targets[0],r);}
 assert.equal(d.roundType,'decoy');
 assert.notEqual(d.decoy,d.odd);
 assert.notEqual(d.colors[d.decoy],d.colors[d.odd]);

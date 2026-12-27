@@ -22,12 +22,12 @@ const wx = {
   showShareMenu: o => calls.push(['menu', o.menus.join(',')]),
   onShareAppMessage: f => calls.push(['onShare', typeof f]),
   shareAppMessage: p => calls.push(['share', p.query]),
-  getLaunchOptionsSync: () => ({ query: { from: 'share', mode: 'classic', score: '500' } })
+  getLaunchOptionsSync: () => ({ query: { from: 'share', mode: 'classic', score: '150' } })
 };
 const app = createApp(wx, { cloudEnvId: '', cloudFunctionName: 'colorService', adUnitId: '', monetizationEnabled: false, devSimulatedContinue: false });
 assert(calls.some(c => c[0] === 'menu'));
 assert(calls.some(c => c[0] === 'onShare'));
-assert.equal(app.challenge.score, 500);
+assert.equal(app.challenge.score, 150);
 app.share();
 assert(calls.some(c => c[0] === 'share'));
 console.log('Share PASS: payload, challenge parse, menu/handler registration, launch challenge.');
@@ -45,3 +45,5 @@ app.startChallenge();
 assert.equal(app.screen, 'game');
 assert.equal(app.engine.mode, 'classic');
 console.log('Share closure PASS: date/expiry/verdict/one-tap start.');
+
+app.destroy();

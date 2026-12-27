@@ -47,8 +47,8 @@ module.exports=function createApp(wx,config,clock,scheduler){
   });
   return privacyPromise;
  };
- const info=()=>{const base=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();try{if(wx.getMenuButtonBoundingClientRect)base.menuButton=wx.getMenuButtonBoundingClientRect()}catch(_){}return base};a.renderer=new Renderer(wx.createCanvas(),info());a.telemetry=new Telemetry(wx,undefined,name=>a.board.enabled&&a.privacyAgreed()?a.board.call('event',{name}):null);if(a.privacyConfirmed)a.flushAppOpen();
- const schedule=scheduler||{set:f=>setTimeout(f,50),clear:id=>clearTimeout(id)};
+ const info=()=>{const base=wx.getWindowInfo?wx.getWindowInfo():wx.getSystemInfoSync();try{if(wx.getMenuButtonBoundingClientRect)base.menuButton=wx.getMenuButtonBoundingClientRect()}catch(_){}return base};a.renderer=new Renderer(wx.createCanvas(),info(),wx.createCanvas?()=>wx.createCanvas():null);a.telemetry=new Telemetry(wx,undefined,name=>a.board.enabled&&a.privacyAgreed()?a.board.call('event',{name}):null);if(a.privacyConfirmed)a.flushAppOpen();
+ const schedule=scheduler||(wx.requestAnimationFrame?{set:f=>wx.requestAnimationFrame(f),clear:id=>{if(wx.cancelAnimationFrame)wx.cancelAnimationFrame(id)}}:{set:f=>setTimeout(f,16),clear:id=>clearTimeout(id)});
  a.canReward=()=>config.monetizationEnabled===true&&!!(config.adUnitId||config.devSimulatedContinue===true);
  a.key=()=>a.board.storage.bestKey(a.engine.mode,a.engine.date);
  a.best=()=>a.board.storage.best(a.engine.mode,a.engine.date);
@@ -63,7 +63,7 @@ module.exports=function createApp(wx,config,clock,scheduler){
   if(saved){const after=a.board.storage.progression.snapshot();a.newAchievements=(after.achievements||[]).filter(item=>item.unlocked&&!unlockedBefore.has(item.id));a.pendingResult=false;a.message=a.currentResult.status.practice?'每日练习局成绩已保存到本机历史':a.currentResult.status.assisted?'辅助成绩已保存到本机历史':'本局成绩已保存';return saved}
   a.message='本机存储失败，本局成绩暂未保存';return null
  };
- a.draw=()=>a.renderer.draw(a);a.stop=()=>{if(a.frame!==null)schedule.clear(a.frame);a.frame=null};
+ a.draw=()=>a.renderer.draw(a);a.destroy=()=>{a.hidden=true;a.stop()};a.stop=()=>{if(a.frame!==null)schedule.clear(a.frame);a.frame=null};
  a.loop=()=>{a.frame=null;if(a.hidden)return;if(a.screen==='game'&&a.privacyPrompting){a.draw();a.frame=schedule.set(a.loop);return}if(a.screen==='game'){const t=a.now();if(a.reveal){if(t>=a.reveal.until){a.reveal=null;a.finishRound();return}}else{const alive=a.engine.tick(t,Date.now());if(!alive){trace('AUTO_END',`mode=${a.engine.mode}; now=${t}; deadline=${a.engine.deadline}; running=${a.engine.running}; reason=${a.engine.endReason}`);a.end();if(a.screen!=='game')return}}}a.draw();if(a.screen==='game'&&!a.busy)a.frame=schedule.set(a.loop)};
  a.start=async mode=>{
   trace('START_REQUEST',`mode=${mode}; screen=${a.screen}; busy=${a.busy}`);

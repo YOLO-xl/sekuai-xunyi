@@ -115,8 +115,8 @@ function harness({ privacy } = {}) {
   // R3-06 share_open dedupe per distinct link.
   {
     const { app } = harness();
-    const q = { from: 'share', mode: 'daily', score: '500', found: '9', date: day() };
-    app.applyChallenge(q); app.applyChallenge(q); app.applyChallenge({ ...q, score: '600' });
+    const q = { from: 'share', mode: 'daily', score: '250', found: '9', date: day() };
+    app.applyChallenge(q); app.applyChallenge(q); app.applyChallenge({ ...q, score: '260' });
     assert.equal(app.telemetry.snapshot().events.share_open, 2, 'same link counted once');
   }
 
