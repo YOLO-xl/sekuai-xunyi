@@ -48,10 +48,10 @@ const record = (id, score, extra = {}) => ({
   startedAt: 10, endedAt: 20, duration: 10,
   result: { score, found: extra.found ?? 5, maxCombo: 2, mistakes: 0 },
   status: { endReason: 'timeout', completed: true, failed: false, assisted: false, practice: !!extra.practice, rankable: !extra.practice },
-  extra: { continueCount: 0 },
+  extra: { continueCount: 0, scoreVersion: 2 },
 });
 
-test('memory preview renders uniform board and preview taps are not misses', async () => {
+test('memory preview marks the target on a uniform board and preview taps are not misses', async () => {
   const h = harness({ cloud: false });
   await h.app.start('memory');
   const e = h.app.engine;
@@ -59,8 +59,8 @@ test('memory preview renders uniform board and preview taps are not misses', asy
   assert.ok(e.previewColors.every(c => c === e.previewColors[0]));
   h.fills.length = 0; h.texts.length = 0;
   h.app.draw();
-  assert.ok(h.texts.some(t => t.includes('记住棋盘')), 'preview prompt shown');
-  assert.ok(!h.fills.includes(e.colors[e.odd]), 'target color not drawn during preview');
+  assert.ok(h.texts.some(t => t.includes('记住发光的位置')), 'preview prompt shown');
+  assert.ok(e.colors.every(c => c === e.colors[0]), 'board stays uniform, only the glow marks the target');
   const before = e.mistakes;
   h.app.choose(e.odd);
   assert.equal(e.mistakes, before, 'preview tap is not a miss');

@@ -94,8 +94,10 @@ function createService(db,options={}){
  const nickname=name(event.nickname);const {score,found,maxCombo,mistakes}=event;
  if([score,found,maxCombo,mistakes].some(x=>!Number.isInteger(x)||x<0||x>10000))fail('成绩无效');
  let valid=maxCombo<=found&&(found===0||maxCombo>=1)&&found<=(now-s.started)/250+2&&mistakes<=(s.mode==='levels'?90:s.mode==='daily'?90:60);
- if(s.mode==='levels')valid=valid&&found<=180&&mistakes<=90&&score>=found&&score<=found*4;
- else valid=valid&&found<=(s.mode==='daily'?900:600)&&score>=found&&score<=found*4;
+ // Score scale (gameplay batch 1): per-tile base round(size^2/4) up to 9,
+ // combo multiplier up to x4, so one found tile is worth at most 36.
+ if(s.mode==='levels')valid=valid&&found<=180&&mistakes<=90&&score>=found&&score<=found*36;
+ else valid=valid&&found<=(s.mode==='daily'?900:600)&&score>=found&&score<=found*36;
  if(!valid)fail('成绩未通过合理性检查');
  const part=partition(s.mode,s.date),id=hash(owner+':'+part),old=await get(tx,C.best,id);
  if(!old||score>old.score)await set(tx,C.best,id,{owner,part,mode:s.mode,date:s.date,nickname,score,updated:now});

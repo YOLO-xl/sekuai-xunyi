@@ -14,7 +14,12 @@ function buildSharePayload(state) {
   if (state && typeof state.imageUrl === 'string' && state.imageUrl) payload.imageUrl = state.imageUrl;
   return payload;
 }
-const SCORE_CAPS = { classic: 200, daily: 300, speed: 120, memory: 120, chaos: 200, shape: 200, levels: 720 };
+// Caps scaled to the batch-1 scoring (base = round(size^2/4), combo up to
+// x4): a perfect classic run scores ~449 at found 30 and ~1169 at found 50,
+// daily ~1529 at found 60, speed ~400 at found 25, memory ~137 at found 20,
+// levels max out at 4417 for a flawless 189-found clear. Caps sit above
+// those strong-play totals as an anti-forgery clamp, not a target.
+const SCORE_CAPS = { classic: 1200, daily: 1800, speed: 700, memory: 400, chaos: 1200, shape: 1200, levels: 5000 };
 function validDate(d) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   const t = Date.parse(d + 'T00:00:00Z');

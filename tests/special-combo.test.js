@@ -8,10 +8,12 @@ assert.equal(e.multiplier(4),1);
 assert.equal(e.multiplier(5),1.5);
 assert.equal(e.multiplier(10),2);
 assert.equal(e.multiplier(20),3);
+assert.equal(e.multiplier(24),3);
+assert.equal(e.multiplier(25),4,'x4 threshold lowered to 25 combo');
 assert.equal(e.multiplier(30),4);
 for(let i=0;i<10;i++)e.choose(e.targets[0],i);
 assert.equal(e.combo,10);
-assert.equal(e.score,16,'combo multiplier should apply consistently to score');
+assert.equal(e.score,23,'base score scales with board size, combo multiplier applies on top');
 // Reach a decoy round (roundType is randomized per round now).
 const d=new Engine();d.start('daily',0,123,'2026-11-10');
 for(let r=0;r<60&&d.roundType!=='decoy';r++){const n=d.roundIndex;while(d.running&&d.roundIndex===n)d.choose(d.targets[0],r);}

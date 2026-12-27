@@ -277,7 +277,7 @@ class Renderer {
     this.text('四种规则，四种观察方式；成绩保存在本机。',20,127,11,'#6B6E8F',335);
     const modes=[
       {mode:'speed',title:'极速挑战',desc:'15 秒倒计时 · 连续刷新棋盘',color:'#FFE8D9',accent:'#E87945',tag:'15 SEC'},
-      {mode:'memory',title:'记忆挑战',desc:'先观察棋盘，再找出变化色块',color:'#E5E2FF',accent:'#715CEB',tag:'MEMORY'},
+      {mode:'memory',title:'记忆挑战',desc:'记住发光的位置，凭记忆点出',color:'#E5E2FF',accent:'#715CEB',tag:'MEMORY'},
       {mode:'chaos',title:'规则突变',desc:'颜色、形状、大小规则轮换',color:'#DDF5FA',accent:'#269DB6',tag:'CHAOS'},
       {mode:'shape',title:'形状寻异',desc:'圆形、三角、菱形等多形态识别',color:'#FCE4F2',accent:'#C14E91',tag:'SHAPES'}
     ];
@@ -331,10 +331,10 @@ class Renderer {
         urgent ? '#E5484D' : left <= 10 ? '#D58A72' : '#36BEDC');
     }
     const previewing=e.mode==='memory'&&e.phase==='preview';
-    const instruction=previewing?'记住棋盘':e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
+    const instruction=previewing?'记住发光的位置':e.mode==='shape'?'找出形状不同的图案':e.mode==='chaos'?(e.ruleType==='shape'?'找出形状不同的图案':e.ruleType==='size'?'找出大小不同的图案':e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块'):e.roundType==='double'?'找出两块颜色不同的色块':'找出颜色不同的色块';
     this.text(instruction, 187.5, 222, 17, '#302D5B', 335, 700, 'center');
     const isNewPlayer = this.histLen(a) === 0;
-    this.text(previewing?'记住每一块的位置，稍后找出变化的那一块':isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='shape'?'颜色相同，注意观察每个图案的轮廓':e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块是相近颜色的干扰项':'仔细观察，点击你认为不同的一格', 187.5, 245, 11, '#6B6E8F', 335, 400, 'center');
+    this.text(previewing?'高亮消失后棋盘恢复均匀，凭记忆点出刚才的位置':isNewPlayer && e.found === 0 ? '找出颜色不一样的那一块，点它' : e.mode==='shape'?'颜色相同，注意观察每个图案的轮廓':e.mode==='chaos'?(e.ruleType==='shape'?'颜色相同，比较图案轮廓':e.ruleType==='size'?'形状相同，比较图案大小':'本轮规则：颜色辨识'):e.roundType==='decoy'?'注意：有一块相近色干扰项，选差得最多的那块':'仔细观察，点击你认为不同的一格', 187.5, 245, 11, '#6B6E8F', 335, 400, 'center');
 
     // The board is constrained to its own 278×278 viewport. Every grid size
     // (2×2 through 6×6) is fitted inside it, leaving a guaranteed gap above stats.
@@ -375,7 +375,14 @@ class Renderer {
         ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'rgba(242,78,140,0.45)',variant.rotation||0,1.26);
       }
       if(e.effects&&e.effects.hint===i)ShapeRenderer.draw(this.ctx,shape,x+cell/2,y+cell/2,cell,null,'#F4C45E',variant.rotation||0,Math.min(1.15,drawScale+0.12));
-      if(a.a11yAssist&&!previewing&&e.targets&&e.targets.includes(i)){
+      if(previewing&&e.targets&&e.targets.includes(i)){
+        // True-memory preview: glow ring + corner dot mark the position to
+        // remember; both vanish with the preview, leaving a uniform board.
+        ShapeRenderer.draw(this.ctx,shape,cx,y+cell/2,cell,null,'rgba(244,196,94,0.45)',variant.rotation||0,drawScale+0.22);
+        ShapeRenderer.draw(this.ctx,shape,cx,y+cell/2,cell,null,'#F4C45E',variant.rotation||0,drawScale+0.1);
+        const c=this.ctx;if(c.beginPath&&c.arc){c.beginPath();c.arc(x+cell-7,y+7,4,0,Math.PI*2);c.fillStyle='#F4C45E';c.fill();}
+      }
+      if(a.a11yAssist&&e.mode!=='memory'&&e.targets&&e.targets.includes(i)){
         // Color-vision assist: white corner dot + ring on the odd tile.
         // Rounds played with assist are marked non-rankable in app.start.
         ShapeRenderer.draw(this.ctx,shape,cx,y+cell/2,cell,null,'rgba(255,255,255,0.95)',variant.rotation||0,drawScale+0.08);
@@ -386,6 +393,17 @@ class Renderer {
       this.buttons.push({ x, y, w: cell, h: cell, board: true, cx: x + cell / 2, cy: y + cell / 2, action: () => a.choose(i) });
     });
     if (a.reveal) this.text('正确答案在这里', 187.5, 252, 13, '#C14E91', 335, 700, 'center');
+    if (e.lastPenalty && a.now() - e.lastPenalty.at >= 0 && a.now() - e.lastPenalty.at < 600) {
+      // Wrong-tap time penalty floater, rising and fading over ~600ms.
+      const p = e.lastPenalty;
+      const rect = cells[p.index];
+      if (rect) {
+        const age = a.now() - p.at;
+        const alpha = Math.max(0, 1 - age / 600).toFixed(2);
+        this.text(p.amountMs === 500 ? '-0.5s' : '-1s', rect.x + rect.w / 2,
+          rect.y - 5 - age / 30, 15, `rgba(229,72,77,${alpha})`, 70, 700, 'center');
+      }
+    }
     if (a.feedback && a.now() - a.feedback.at < 420 && a.feedback.kind === 'hit') {
       const f = a.feedback;
       const rect=cells[f.index];
@@ -483,7 +501,8 @@ class Renderer {
     const bests = modes.map(key => ({
       key,
       label: ({classic:'经典最佳',levels:'闯关最佳',daily:'每日最佳',speed:'极速最佳',memory:'记忆最佳',chaos:'突变最佳',shape:'形状最佳'})[key] || '最佳',
-      score: storage.best(key, key === 'daily' ? require('./engine').day() : '')
+      score: storage.best(key, key === 'daily' ? require('./engine').day() : ''),
+      legacy: storage.legacyBest ? storage.legacyBest(key) : 0
     }));
     const cardY = 198;
     this.card(20, cardY, 335, 84);
@@ -493,6 +512,7 @@ class Renderer {
       if (i) this.rounded(x - 10, cardY + 18, 1, 48, 1, '#E4E5F3');
       this.text(item.label, x, cardY + 31, 11, '#6B6E8F', colW - 10);
       this.text(`${item.score} 分`, x, cardY + 59, 19, '#6254D9', colW - 10, 700);
+      if (item.legacy > 0) this.text(`历史最佳 ${item.legacy} 分`, x, cardY + 76, 11, '#9B9EBD', colW - 10);
     });
     this.text(`历史记录 · ${a.recordData.total} 局`, 20, 311, 15, '#302D5B', 220, 700);
     const rows = a.recordData.rows || [];

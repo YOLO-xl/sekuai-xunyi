@@ -80,7 +80,7 @@ test('chaos rule/round combos are not locked', () => {
 });
 
 test('share score capped, fake date rejected', () => {
-  assert.equal(parseChallenge({ from: 'share', mode: 'classic', score: '999999' }).score, 200);
+  assert.equal(parseChallenge({ from: 'share', mode: 'classic', score: '999999' }).score, 1200);
   assert.equal(parseChallenge({ from: 'share', mode: 'daily', score: '10', date: '2026-99-99' }).date, '');
   assert.equal(parseChallenge({ from: 'share', mode: 'daily', score: '10', date: '2026-02-30' }).date, '');
 });

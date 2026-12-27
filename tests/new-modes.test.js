@@ -11,17 +11,19 @@ assert.equal(speed.deadline,16000);
 assert.equal(speed.mode,'speed');
 assert(speed.choose(speed.targets[0],1100));
 
-// Memory challenge first shows the original board, then exposes one changed tile.
+// Memory challenge marks the target during preview, then restores a uniform board.
 const memory=new Engine();memory.start('memory',2000,123,'',2000);
 assert.equal(memory.phase,'preview');
-assert.equal(memory.previewUntil,3350);
+assert.equal(memory.size,3,'memory starts at 3x3');
+assert.equal(memory.previewUntil,2900,'900ms preview at found 0');
 assert.equal(memory.choose(memory.targets[0],2100),false,'cannot answer during preview');
 const memoryTarget=memory.targets[0];
 assert(memory.previewColors.every(color=>color===memory.previewColors[0]));
-assert.notEqual(memory.colors[memoryTarget],memory.previewColors[memoryTarget]);
-memory.tick(3350);
+assert(memory.colors.every(color=>color===memory.colors[0]),'find board is fully uniform');
+assert.equal(memory.colors[memoryTarget],memory.previewColors[memoryTarget]);
+memory.tick(2900);
 assert.equal(memory.phase,'find');
-assert(memory.choose(memoryTarget,3400));
+assert(memory.choose(memoryTarget,2950));
 assert.equal(memory.phase,'preview','next round starts a new memory preview');
 
 // Rule chaos: ruleType and roundType are independently randomized per round.
@@ -76,7 +78,7 @@ const createApp=require('../js/app');
  assert.equal(app.screen,'game');assert.equal(app.engine.mode,'speed');assert(!cloudActions.includes('session'),'special modes must not call cloud session');
  app.choose(app.engine.targets[0]);
  app.engine.finish('timeout',Date.now());app.end();assert(app.reveal,'timeout reveals answer');app.end();
- assert.equal(app.screen,'result');assert.equal(app.board.storage.history()[0].mode,'speed');assert.equal(app.board.storage.best('speed'),1);
+ assert.equal(app.screen,'result');assert.equal(app.board.storage.history()[0].mode,'speed');assert.equal(app.board.storage.best('speed'),2,'first speed hit on 3x3 scores base 2');
  app.home();app.openModes();assert.equal(app.screen,'modes');await app.start('shape');assert.equal(app.screen,'game');assert.equal(app.engine.mode,'shape');assert(!cloudActions.includes('session'),'shape mode must remain local');
  console.log('New mode app integration PASS: cloud configured but special mode remains local; result persisted; special-mode page reachable.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

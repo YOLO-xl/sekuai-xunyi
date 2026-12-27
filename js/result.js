@@ -65,7 +65,10 @@ function createResult(engine, options = {}) {
       rankable: engineRankable && endReason !== END_REASONS.QUIT && !assisted && !practice
     },
     extra: {
-      continueCount: finiteNonNegative(options.continueCount ?? engine.continueCount ?? (engine.continued ? 1 : 0))
+      continueCount: finiteNonNegative(options.continueCount ?? engine.continueCount ?? (engine.continued ? 1 : 0)),
+      // Scoring scale marker (gameplay batch 1): records without it are on
+      // the old scale and only count toward the legacy best.
+      scoreVersion: 2
     }
   };
 

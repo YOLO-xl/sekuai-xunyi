@@ -54,11 +54,11 @@ test('history is sorted newest-first, capped, and stable for equal timestamps',(
 
 test('best score is recalculated from history when best-key persistence fails',()=>{
  const map=new Map();
- const wx={getStorageSync:k=>map.get(k),setStorageSync:(k,v)=>{if(k.startsWith('xy-best-v1:'))throw Error('quota');map.set(k,v);},
+ const wx={getStorageSync:k=>map.get(k),setStorageSync:(k,v)=>{if(k.startsWith('xy-best-v2:'))throw Error('quota');map.set(k,v);},
   getStorageInfoSync:()=>({keys:[...map.keys()]}),removeStorageSync:k=>map.delete(k)};
  const storage=new Storage(wx);
  const result={id:'recover-best',schemaVersion:2,mode:'classic',date:'2026-11-08',startedAt:10,endedAt:20,duration:10,
-  result:{score:33,found:1,maxCombo:1,mistakes:0},status:{endReason:'timeout',completed:true,failed:false,assisted:false,rankable:true},extra:{continueCount:0}};
+  result:{score:33,found:1,maxCombo:1,mistakes:0},status:{endReason:'timeout',completed:true,failed:false,assisted:false,rankable:true},extra:{continueCount:0,scoreVersion:2}};
  assert.ok(storage.saveResult(result));
  assert.equal(storage.best('classic'),33);
 });
@@ -109,7 +109,7 @@ test('deleting a history item recalculates personal best from remaining eligible
     endedAt: score + 20, duration: 10,
     result: { score, found: 1, maxCombo: 1, mistakes: 0 },
     status: { endReason: 'timeout', completed: true, failed: false, assisted, rankable: !assisted },
-    extra: { continueCount: assisted ? 1 : 0 }
+    extra: { continueCount: assisted ? 1 : 0, scoreVersion: 2 }
   });
   storage.saveResult(make('low', 12));
   storage.saveResult(make('high', 30));
@@ -129,7 +129,7 @@ test('deleting an only eligible result resets best to zero while retaining assis
     startedAt: 1, endedAt: 2, duration: 1,
     result: { score: 44, found: 2, maxCombo: 2, mistakes: 0 },
     status: { endReason: 'completed', completed: true, failed: false, assisted: false, rankable: true },
-    extra: { continueCount: 0 }
+    extra: { continueCount: 0, scoreVersion: 2 }
   };
   storage.saveResult(row);
   assert.equal(storage.best('levels'), 44);

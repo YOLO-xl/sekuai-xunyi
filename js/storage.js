@@ -31,8 +31,22 @@ class Storage {
     catch (_) { return false; }
   }
 
+  // Scoring changed scale in gameplay batch 1 (2026-12-27): base score now
+  // scales with board size, so old and new bests are not comparable. The
+  // best cache moved to xy-best-v2; xy-best-v1 values are kept untouched
+  // and exposed via legacyBest() as the historical best. New records carry
+  // scoreVersion 2 (result.extra.scoreVersion / row.scoreVersion) so the
+  // history-derived best never mixes the two scales.
   bestKey(mode, date = '') {
+    return `xy-best-v2:${mode}:${mode === 'daily' ? date : ''}`;
+  }
+
+  legacyBestKey(mode, date = '') {
     return `xy-best-v1:${mode}:${mode === 'daily' ? date : ''}`;
+  }
+
+  isCurrentScore(row) {
+    return !!row && ((row.extra && row.extra.scoreVersion >= 2) || row.scoreVersion >= 2);
   }
 
   scoreOf(row) {
@@ -59,12 +73,39 @@ class Storage {
     // the only path allowed to lower it.
     const derived = this.history().reduce((max, row) => {
       const dateMatches = mode !== 'daily' || row.date === date;
-      return row.mode === mode && dateMatches && this.isEligible(row)
+      return row.mode === mode && dateMatches && this.isEligible(row) && this.isCurrentScore(row)
         ? Math.max(max, this.scoreOf(row)) : max;
     }, 0);
     const best = Math.max(validStored, derived);
     if (best !== validStored) this.write(key, best);
     return best;
+  }
+
+  // Pre-batch-1 best on the old scoring scale, for display as 历史最佳.
+  // Reads the untouched xy-best-v1 cache plus old-scale history rows.
+  // Daily with no date means the all-time legacy best (old daily bests
+  // were stored per day, so scan those keys when storage info is available).
+  legacyBest(mode, date = '') {
+    if (!MODES.includes(mode)) return 0;
+    let best = 0;
+    if (mode !== 'daily' || date) {
+      const stored = Number(this.read(this.legacyBestKey(mode, date), 0));
+      if (Number.isFinite(stored) && stored > 0) best = stored;
+    } else {
+      try {
+        const info = this.wx.getStorageInfoSync();
+        const keys = Array.isArray(info && info.keys) ? info.keys : [];
+        keys.filter(key => key.startsWith('xy-best-v1:daily:')).forEach(key => {
+          const stored = Number(this.read(key, 0));
+          if (Number.isFinite(stored) && stored > best) best = stored;
+        });
+      } catch (_) { /* history-derived value below still applies */ }
+    }
+    return this.history().reduce((max, row) => {
+      const dateMatches = mode !== 'daily' || !date || row.date === date;
+      return row.mode === mode && dateMatches && this.isEligible(row) && !this.isCurrentScore(row)
+        ? Math.max(max, this.scoreOf(row)) : max;
+    }, best);
   }
 
   setBest(mode, date, score) {
@@ -111,6 +152,7 @@ class Storage {
       found: finite(row.found),
       maxCombo: finite(row.maxCombo),
       mistakes: finite(row.mistakes),
+      scoreVersion: row.scoreVersion >= 2 ? 2 : 1,
       assisted: row.assisted === true,
       failed: row.failed === true,
       rankable: row.rankable !== false && row.assisted !== true,
@@ -141,6 +183,7 @@ class Storage {
   deleteRecord(id) {
     if (typeof id !== 'string' || !id) return false;
     const rows = this.history();
+    const deleted = rows.find(row => row.id === id);
     const remaining = rows.filter(row => row.id !== id);
     if (remaining.length === rows.length) return false;
     if (!this.write(HISTORY_KEY, this.sortRows(remaining))) return false;
@@ -149,12 +192,18 @@ class Storage {
     try {
       const info = this.wx.getStorageInfoSync();
       const keys = Array.isArray(info && info.keys) ? info.keys : [];
-      keys.filter(key => key.startsWith('xy-best-v1:')).forEach(key => {
+      keys.filter(key => key.startsWith('xy-best-v1:') || key.startsWith('xy-best-v2:')).forEach(key => {
         const parts = key.split(':');
         const mode = parts[1];
         const date = parts.slice(2).join(':');
         if (!MODES.includes(mode)) return;
-        const best = remaining.reduce((max, row) => row.mode === mode && (mode !== 'daily' || row.date === date) && this.isEligible(row)
+        const current = key.startsWith('xy-best-v2:');
+        // Only the deleted record's own mode/era cache can change; deleting
+        // a current-scale record must not recompute (and lower) a legacy
+        // best whose peak record already aged out of history.
+        if (mode !== deleted.mode || current !== this.isCurrentScore(deleted)) return;
+        if (mode === 'daily' && date !== deleted.date) return;
+        const best = remaining.reduce((max, row) => row.mode === mode && (mode !== 'daily' || row.date === date) && this.isEligible(row) && this.isCurrentScore(row) === current
           ? Math.max(max, this.scoreOf(row)) : max, 0);
         this.write(key, best);
       });
@@ -227,6 +276,7 @@ class Storage {
     const record = this.normalize({
       id: `${mode}-${endedAt}-${Math.random().toString(36).slice(2, 9)}`,
       mode, date, startedAt, endedAt, time: endedAt,
+      scoreVersion: 2,
       score: finite(engine.score), found: finite(engine.found), maxCombo: finite(engine.maxCombo),
       mistakes: finite(engine.mistakes), assisted: engine.assisted,
       failed: engine.failed, rankable: typeof engine.rankable === 'function' ? engine.rankable() : true
@@ -254,10 +304,10 @@ class Storage {
     try {
       const info = this.wx.getStorageInfoSync();
       const keys = Array.isArray(info && info.keys) ? info.keys : [];
-      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === HISTORY_BACKUP_KEY || key === 'xy-progression-backup' || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      const targets = keys.filter(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === HISTORY_BACKUP_KEY || key === 'xy-progression-backup' || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || (key.startsWith('xy-best-v1:') || key.startsWith('xy-best-v2:')));
       for (const key of targets) this.wx.removeStorageSync(key);
       const remaining = this.wx.getStorageInfoSync().keys || [];
-      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === HISTORY_BACKUP_KEY || key === 'xy-progression-backup' || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || key.startsWith('xy-best-v1:'));
+      return !remaining.some(key => key === HISTORY_KEY || key === MIGRATION_KEY || key === QUEUE_KEY || key === DAILY_OFFICIAL_KEY || key === HISTORY_BACKUP_KEY || key === 'xy-progression-backup' || key === 'xy-share-open-v1' || key === Progression.KEY || key === 'xy-telemetry-v1' || (key.startsWith('xy-best-v1:') || key.startsWith('xy-best-v2:')));
     } catch (_) { return false; }
   }
 }

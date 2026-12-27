@@ -48,7 +48,7 @@ test('saveResult is idempotent and assisted results remain history-only', () => 
   assert.equal(storage.best('levels'), 0);
 });
 
-test('local board reads both legacy and standardized records and excludes assisted results', () => {
+test('local board ranks only current-scale records and excludes assisted results', () => {
   const wx = wxMock({
     'xy-history-v1': [
       { id: 'legacy-1', mode: 'classic', date: '2026-11-08', score: 10, time: 100, rankable: true },
@@ -63,6 +63,6 @@ test('local board reads both legacy and standardized records and excludes assist
   };
   board.storage.saveResult(createResult(engine, { id: 'standard-1' }));
   const data = board.local('classic', '', 0);
-  assert.equal(data.total, 2);
-  assert.deepEqual(data.rows.map(row => row.score), [12, 10]);
+  assert.equal(data.total, 1, 'old-scale legacy score is not ranked against current scores');
+  assert.deepEqual(data.rows.map(row => row.score), [12]);
 });

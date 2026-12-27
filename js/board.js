@@ -6,7 +6,9 @@ class Board{
  save(e,startedAt,endedAt=Date.now()){return this.storage.saveRound(e,startedAt||endedAt,endedAt)}
  local(mode,date,page){
   const scoreOf=r=>r&&r.schemaVersion===2&&r.result?r.result.score:r.score;
-  const eligible=r=>r&&r.schemaVersion===2?r.status&&r.status.rankable&&!r.status.assisted:r.rankable!==false&&!r.assisted;
+  // Old-scale scores are not comparable with the current scoring, so the
+  // local board only ranks current-scale (scoreVersion 2) records.
+  const eligible=r=>r&&((r.extra&&r.extra.scoreVersion>=2)||r.scoreVersion>=2)&&(r.schemaVersion===2?r.status&&r.status.rankable&&!r.status.assisted:r.rankable!==false&&!r.assisted);
   const timeOf=r=>r&&Number.isFinite(r.endedAt)?r.endedAt:r.time||0;
   const rows=this.history().filter(r=>r.mode===mode&&(mode!=='daily'||r.date===date)&&eligible(r))
    .sort((a,b)=>scoreOf(b)-scoreOf(a)||timeOf(a)-timeOf(b)).slice(0,20);
